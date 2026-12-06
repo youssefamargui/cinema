@@ -24,158 +24,34 @@ branche. La branche `v7-kafka` et le tag reconstruit `V3` sont publiés sur
 
 ### Schéma d'architecture globale
 
-```mermaid
-flowchart LR
-    Client --> Gateway[API Gateway]
-    Gateway --> Eureka[Eureka Server]
-    Gateway --> Films[service-films]
-    Gateway --> Users[service-utilisateurs]
-    Gateway --> Reservations[service-reservations]
-    Gateway --> Payments[service-paiements]
-    Config[Config Server] -. configuration .-> Gateway
-    Config -. configuration .-> Films
-    Config -. configuration .-> Users
-    Config -. configuration .-> Reservations
-    Config -. configuration .-> Payments
-    Reservations -->|lectures Feign| Users
-    Reservations -->|lectures Feign| Films
-    Reservations <--> Kafka[(Kafka)]
-    Films <--> Kafka
-    Payments <--> Kafka
-    Notifications --> Kafka
-    Films --> FilmsDB[(DB films)]
-    Users --> UsersDB[(DB utilisateurs)]
-    Reservations --> ReservationsDB[(DB réservations)]
-    Payments --> PaymentsDB[(DB paiements)]
-    Notifications --> NotificationsDB[(DB notifications)]
-    Notifications --> MailHog[SMTP / MailHog]
-```
+![Schéma global des services Ciné-Résa](./docs/diagrams/architecture-globale.svg)
 
 ### Diagrammes de classes par microservice
 
-`service-films` — le lien Film–Projection et le lien Projection–Allocation
-sont locaux; `reservationId` est une référence distante sans clé étrangère.
+Chaque panneau montre les classes et données principales du service. Les
+champs `userId`, `projectionId`, `paymentId` ou `reservationId` signalés
+« distant » sont des identifiants échangés par API/événement; seuls les liens
+JPA explicitement indiqués restent dans une même base.
 
-```mermaid
-classDiagram
-    class Movie {
-      Long id
-      String titre
-      int dureeMinutes
-    }
-    class Projection {
-      Long id
-      Movie film
-      int placesTotales
-      int placesRestantes
-      ProjectionStatus statut
-    }
-    class SeatAllocation {
-      Long reservationId
-      Projection projection
-      int nombrePlaces
-      SeatAllocationStatus statut
-    }
-    class CancelledReservation {
-      Long reservationId
-    }
-    Movie "1" --> "0..*" Projection : JPA locale
-    Projection "1" --> "0..*" SeatAllocation : JPA locale
-    note for SeatAllocation "reservationId externe; aucun FK vers reservations"
-    note for CancelledReservation "reservationId externe; aucun FK"
-```
+#### `service-films`
 
-`service-utilisateurs` — aucune association persistée vers un autre service.
+![Diagramme de classes du service films](./docs/diagrams/classes-films.svg)
 
-```mermaid
-classDiagram
-    class User {
-      Long id
-      String nom
-      String email
-      UserRole role
-      boolean actif
-    }
-```
+#### `service-utilisateurs`
 
-`service-reservations` — `userId`, `projectionId` et `paymentId` sont des
-identifiants distants; aucune relation JPA ni clé étrangère inter-base.
+![Diagramme de classes du service utilisateurs](./docs/diagrams/classes-utilisateurs.svg)
 
-```mermaid
-classDiagram
-    class Reservation {
-      Long id
-      Long userId
-      Long projectionId
-      Long paymentId
-      String userEmail
-      int nombrePlaces
-      BigDecimal montant
-      ReservationStatus statut
-      String codeQR
-      String idempotencyKey
-    }
-    class OutboxEvent {
-      UUID eventId
-      String topic
-      Instant publishedAt
-    }
-    class ProcessedEvent {
-      UUID eventId
-      String consumer
-    }
-    note for Reservation "userId/projectionId/paymentId sont des références externes; aucun FK"
-```
+#### `service-reservations`
 
-`service-paiements` — `reservationId` est une clé métier unique dans la base
-locale, pas une clé étrangère vers les réservations.
+![Diagramme de classes du service reservations](./docs/diagrams/classes-reservations.svg)
 
-```mermaid
-classDiagram
-    class Payment {
-      Long id
-      Long reservationId
-      BigDecimal montant
-      PaymentMethod moyen
-      PaymentStatus statut
-    }
-    class CancelledPaymentReservation {
-      Long reservationId
-    }
-    class OutboxEvent {
-      UUID eventId
-      String topic
-      Instant publishedAt
-    }
-    class ProcessedEvent {
-      UUID eventId
-      String consumer
-    }
-    note for Payment "reservationId unique; identifiant distant, aucun FK"
-    note for CancelledPaymentReservation "reservationId distant; aucun FK"
-```
+#### `service-paiements`
 
-`service-notifications` — le service ne persiste pas de réservation; il
-déduplique les événements reçus et lit leurs références comme données de
-message.
+![Diagramme de classes du service paiements](./docs/diagrams/classes-paiements.svg)
 
-```mermaid
-classDiagram
-    class ProcessedEvent {
-      UUID eventId
-      String consumer
-    }
-    class SagaEvent {
-      UUID eventId
-      String type
-      Long reservationId
-      String recipient
-      String codeQR
-    }
-    class NotificationConsumer
-    NotificationConsumer ..> SagaEvent : consomme Kafka
-    note for SagaEvent "reservationId est une référence de message, aucun FK"
-```
+#### `service-notifications`
+
+![Diagramme de classes du service notifications](./docs/diagrams/classes-notifications.svg)
 
 ## Phase V1 — Implémentation métier & modèle de données
 

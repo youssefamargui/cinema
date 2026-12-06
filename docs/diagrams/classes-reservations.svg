@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="540" viewBox="0 0 800 540" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme de classes du service reservations</title>
+  <desc id="desc">Reservation possède des identifiants distants userId, projectionId et paymentId sans relations JPA interservices, ainsi qu'une outbox et une table de déduplication locale.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+    .title { font-size: 24px; font-weight: 700; }
+    .box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 8; }
+    .head { fill: #dbeafe; stroke: #334155; stroke-width: 2; rx: 8; }
+    .name { font-size: 18px; font-weight: 700; }
+    .field { font-size: 14px; }
+    .note { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; rx: 8; }
+    .noteText { font-size: 14px; fill: #9a3412; }
+  </style>
+  <rect width="800" height="540" fill="#ffffff"/>
+  <text class="title" x="400" y="40" text-anchor="middle">service-reservations — base réservations</text>
+
+  <rect class="box" x="45" y="75" width="430" height="370"/>
+  <rect class="head" x="45" y="75" width="430" height="44"/>
+  <text class="name" x="260" y="104" text-anchor="middle">Reservation</text>
+  <line x1="45" y1="119" x2="475" y2="119" stroke="#334155"/>
+  <text class="field" x="65" y="146">id: Long</text>
+  <text class="field" x="65" y="171">userId: Long (distant)</text>
+  <text class="field" x="65" y="196">projectionId: Long (distant)</text>
+  <text class="field" x="65" y="221">paymentId: Long (distant)</text>
+  <text class="field" x="65" y="246">userEmail: String</text>
+  <text class="field" x="65" y="271">nombrePlaces: int; montant: BigDecimal</text>
+  <text class="field" x="65" y="296">statut: ReservationStatus</text>
+  <text class="field" x="65" y="321">codeQR: String</text>
+  <text class="field" x="65" y="346">idempotencyKey: String (unique)</text>
+  <rect class="note" x="65" y="370" width="390" height="57"/>
+  <text class="noteText" x="80" y="394">Références distantes: lectures Feign ou événements;</text>
+  <text class="noteText" x="80" y="415">aucune relation JPA ni clé étrangère inter-base.</text>
+
+  <rect class="box" x="520" y="95" width="235" height="145"/>
+  <rect class="head" x="520" y="95" width="235" height="42"/>
+  <text class="name" x="637" y="123" text-anchor="middle">OutboxEvent</text>
+  <line x1="520" y1="137" x2="755" y2="137" stroke="#334155"/>
+  <text class="field" x="538" y="162">eventId: UUID</text>
+  <text class="field" x="538" y="186">topic; payload</text>
+  <text class="field" x="538" y="210">publishedAt</text>
+
+  <rect class="box" x="520" y="280" width="235" height="130"/>
+  <rect class="head" x="520" y="280" width="235" height="42"/>
+  <text class="name" x="637" y="308" text-anchor="middle">ProcessedEvent</text>
+  <line x1="520" y1="322" x2="755" y2="322" stroke="#334155"/>
+  <text class="field" x="538" y="348">eventId: UUID</text>
+  <text class="field" x="538" y="373">consumer: String</text>
+  <text class="field" x="538" y="396">déduplication locale</text>
+</svg>

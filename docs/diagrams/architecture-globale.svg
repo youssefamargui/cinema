@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760" role="img" aria-labelledby="title desc">
+  <title id="title">Architecture globale de Ciné-Résa V7</title>
+  <desc id="desc">Gateway, Eureka, Config Server, Redis, cinq microservices, Kafka, bases de données séparées et MailHog.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <marker id="eventArrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="eventArrowStart" markerWidth="10" markerHeight="10" refX="1" refY="3" orient="auto">
+      <path d="M9,0 L9,6 L0,3 z" fill="#7c3aed"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+      .title { font-size: 26px; font-weight: 700; }
+      .label { font-size: 14px; }
+      .service { fill: #e8f1ff; stroke: #2563eb; stroke-width: 2; rx: 12; }
+      .infra { fill: #f1f5f9; stroke: #64748b; stroke-width: 2; rx: 10; }
+      .broker { fill: #f3e8ff; stroke: #7c3aed; stroke-width: 2; rx: 12; }
+      .database { fill: #ecfdf5; stroke: #059669; stroke-width: 2; rx: 10; }
+      .mail { fill: #fff7ed; stroke: #ea580c; stroke-width: 2; rx: 10; }
+      .edge { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+      .event { fill: none; stroke: #7c3aed; stroke-width: 2; marker-end: url(#eventArrow); }
+      .eventBoth { fill: none; stroke: #7c3aed; stroke-width: 2; marker-start: url(#eventArrowStart); marker-end: url(#eventArrow); }
+      .config { fill: none; stroke: #64748b; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="1280" height="760" fill="#ffffff"/>
+  <text class="title" x="640" y="38" text-anchor="middle">Ciné-Résa — architecture globale V7</text>
+
+  <rect class="infra" x="555" y="65" width="170" height="48"/>
+  <text x="640" y="95" text-anchor="middle">Client</text>
+  <rect class="infra" x="530" y="145" width="220" height="58"/>
+  <text x="640" y="170" text-anchor="middle">API Gateway</text>
+  <text class="label" x="640" y="190" text-anchor="middle">routes lb:// + rate limit</text>
+  <path class="edge" d="M640 113 V145"/>
+
+  <rect class="infra" x="55" y="78" width="190" height="52"/>
+  <text x="150" y="110" text-anchor="middle">Eureka Server</text>
+  <rect class="infra" x="55" y="156" width="190" height="52"/>
+  <text x="150" y="188" text-anchor="middle">Config Server</text>
+  <rect class="infra" x="1035" y="78" width="190" height="52"/>
+  <text x="1130" y="110" text-anchor="middle">Redis</text>
+  <text class="label" x="1130" y="145" text-anchor="middle">rate limiting</text>
+  <path class="config" d="M245 104 H430 V165 H530"/>
+  <text class="label" x="330" y="98" text-anchor="middle">découverte</text>
+  <path class="config" d="M245 182 H390 V192 H530"/>
+  <text class="label" x="332" y="177" text-anchor="middle">configuration externalisée</text>
+  <path class="edge" d="M1035 104 H920 V174 H750"/>
+
+  <path class="edge" d="M640 203 V236 H140 V275"/>
+  <path class="edge" d="M640 203 V236 H390 V275"/>
+  <path class="edge" d="M640 203 V236 H640 V275"/>
+  <path class="edge" d="M640 203 V236 H890 V275"/>
+  <path class="edge" d="M640 203 V236 H1140 V275"/>
+
+  <rect class="service" x="40" y="275" width="200" height="66"/>
+  <text x="140" y="303" text-anchor="middle">service-films</text>
+  <text class="label" x="140" y="325" text-anchor="middle">films, séances, inventaire</text>
+  <rect class="service" x="290" y="275" width="200" height="66"/>
+  <text x="390" y="303" text-anchor="middle">service-utilisateurs</text>
+  <text class="label" x="390" y="325" text-anchor="middle">comptes utilisateurs</text>
+  <rect class="service" x="540" y="275" width="200" height="66"/>
+  <text x="640" y="303" text-anchor="middle">service-reservations</text>
+  <text class="label" x="640" y="325" text-anchor="middle">coordinateur de saga</text>
+  <rect class="service" x="790" y="275" width="200" height="66"/>
+  <text x="890" y="303" text-anchor="middle">service-paiements</text>
+  <text class="label" x="890" y="325" text-anchor="middle">encaissement, remboursement</text>
+  <rect class="service" x="1040" y="275" width="200" height="66"/>
+  <text x="1140" y="303" text-anchor="middle">service-notifications</text>
+  <text class="label" x="1140" y="325" text-anchor="middle">email</text>
+
+  <path class="edge" d="M580 341 C530 380 400 380 190 341"/>
+  <text class="label" x="390" y="372" text-anchor="middle">lectures Feign</text>
+  <path class="edge" d="M600 341 C560 355 470 355 430 341"/>
+  <text class="label" x="515" y="355" text-anchor="middle">user</text>
+
+  <rect class="broker" x="490" y="405" width="300" height="58"/>
+  <text x="640" y="440" text-anchor="middle">Kafka — topics cineresa.*</text>
+  <path class="eventBoth" d="M140 341 V405"/>
+  <path class="eventBoth" d="M640 341 V405"/>
+  <path class="eventBoth" d="M890 341 V405"/>
+  <path class="event" d="M1140 405 V341"/>
+  <text class="label" x="165" y="390">consomme / produit</text>
+  <text class="label" x="660" y="390">consomme / produit</text>
+
+  <path class="edge" d="M140 341 V520"/>
+  <path class="edge" d="M390 341 V520"/>
+  <path class="edge" d="M740 341 H805 V500 H640 V520"/>
+  <path class="edge" d="M890 341 V520"/>
+  <path class="edge" d="M1140 341 V520"/>
+  <rect class="database" x="55" y="520" width="170" height="52"/>
+  <text x="140" y="551" text-anchor="middle">PostgreSQL films</text>
+  <rect class="database" x="305" y="520" width="170" height="52"/>
+  <text x="390" y="551" text-anchor="middle">PostgreSQL users</text>
+  <rect class="database" x="555" y="520" width="170" height="52"/>
+  <text x="640" y="551" text-anchor="middle">PostgreSQL reservations</text>
+  <rect class="database" x="805" y="520" width="170" height="52"/>
+  <text x="890" y="551" text-anchor="middle">PostgreSQL payments</text>
+  <rect class="database" x="1055" y="520" width="170" height="52"/>
+  <text x="1140" y="551" text-anchor="middle">PostgreSQL notifications</text>
+
+  <path class="edge" d="M1140 572 V630"/>
+  <rect class="mail" x="1055" y="630" width="170" height="52"/>
+  <text x="1140" y="661" text-anchor="middle">MailHog (SMTP)</text>
+  <text class="label" x="640" y="625" text-anchor="middle">Chaque service possède sa base; aucune clé étrangère entre bases.</text>
+</svg>

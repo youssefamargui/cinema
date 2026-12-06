@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme de classes du service utilisateurs</title>
+  <desc id="desc">Modèle User autonome dans sa base, sans relation JPA vers les autres services.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+    .title { font-size: 24px; font-weight: 700; }
+    .box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 8; }
+    .head { fill: #dbeafe; stroke: #334155; stroke-width: 2; rx: 8; }
+    .name { font-size: 19px; font-weight: 700; }
+    .field { font-size: 16px; }
+    .note { font-size: 14px; fill: #9a3412; }
+  </style>
+  <rect width="800" height="360" fill="#ffffff"/>
+  <text class="title" x="400" y="40" text-anchor="middle">service-utilisateurs — base utilisateurs</text>
+  <rect class="box" x="120" y="80" width="560" height="210"/>
+  <rect class="head" x="120" y="80" width="560" height="44"/>
+  <text class="name" x="400" y="109" text-anchor="middle">User</text>
+  <line x1="120" y1="124" x2="680" y2="124" stroke="#334155"/>
+  <text class="field" x="150" y="155">id: Long</text>
+  <text class="field" x="150" y="183">nom: String</text>
+  <text class="field" x="150" y="211">email: String (unique)</text>
+  <text class="field" x="150" y="239">role: UserRole</text>
+  <text class="field" x="420" y="239">actif: boolean</text>
+  <text class="note" x="400" y="322" text-anchor="middle">Les autres services conservent uniquement l'id utilisateur dans leurs propres données.</text>
+</svg>

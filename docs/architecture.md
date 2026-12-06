@@ -7,32 +7,7 @@ Config Server fournit les configurations partagées. Les services métier
 possèdent chacun leur propre base PostgreSQL; Kafka transporte les commandes
 et événements de la saga. Redis applique la limitation de débit du Gateway.
 
-```mermaid
-flowchart LR
-    Client --> Gateway[API Gateway]
-    Gateway --> Eureka[Eureka Server]
-    Gateway --> Reservations[service-reservations]
-    Gateway --> Films[service-films]
-    Gateway --> Users[service-utilisateurs]
-    Gateway --> Payments[service-paiements]
-    Config[Config Server] -. configuration .-> Gateway
-    Config -. configuration .-> Reservations
-    Config -. configuration .-> Films
-    Config -. configuration .-> Payments
-    Redis[(Redis)] --> Gateway
-    Reservations -->|lectures Feign| Users
-    Reservations -->|lectures Feign| Films
-    Reservations <--> Kafka[(Kafka)]
-    Films <--> Kafka
-    Payments <--> Kafka
-    Notifications --> Kafka
-    Reservations --> ReservationsDB[(PostgreSQL réservations)]
-    Films --> FilmsDB[(PostgreSQL films)]
-    Users --> UsersDB[(PostgreSQL utilisateurs)]
-    Payments --> PaymentsDB[(PostgreSQL paiements)]
-    Notifications --> NotificationsDB[(PostgreSQL notifications)]
-    Notifications --> MailHog[SMTP / MailHog]
-```
+![Schéma global des services Ciné-Résa](diagrams/architecture-globale.svg)
 
 | Composant | Port | Responsabilité |
 |---|---:|---|
@@ -136,6 +111,12 @@ Chaque service est propriétaire de ses entités et de son schéma. Les référe
 distantes sont de simples identifiants dans les DTO/événements : elles ne sont
 ni des relations JPA, ni des clés étrangères entre bases. Les seuls liens JPA
 sont internes au service films (`Projection` → `Movie`).
+
+Diagrammes SVG par service : [films](diagrams/classes-films.svg),
+[utilisateurs](diagrams/classes-utilisateurs.svg),
+[réservations](diagrams/classes-reservations.svg),
+[paiements](diagrams/classes-paiements.svg) et
+[notifications](diagrams/classes-notifications.svg).
 
 ### `service-films`
 

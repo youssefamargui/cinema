@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="540" viewBox="0 0 800 540" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme de classes du service films</title>
+  <desc id="desc">Movie et Projection ont une relation JPA locale. SeatAllocation et CancelledReservation référencent reservationId sans clé étrangère distante.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+      .title { font-size: 24px; font-weight: 700; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 8; }
+      .head { fill: #dbeafe; stroke: #334155; stroke-width: 2; rx: 8; }
+      .name { font-size: 18px; font-weight: 700; }
+      .field { font-size: 15px; }
+      .note { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; rx: 8; }
+      .noteText { font-size: 14px; fill: #9a3412; }
+      .edge { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="800" height="540" fill="#ffffff"/>
+  <text class="title" x="400" y="38" text-anchor="middle">service-films — base films</text>
+
+  <rect class="box" x="40" y="70" width="300" height="170"/>
+  <rect class="head" x="40" y="70" width="300" height="42"/>
+  <text class="name" x="190" y="98" text-anchor="middle">Movie</text>
+  <line x1="40" y1="112" x2="340" y2="112" stroke="#334155"/>
+  <text class="field" x="58" y="139">id: Long</text>
+  <text class="field" x="58" y="164">titre: String</text>
+  <text class="field" x="58" y="189">dureeMinutes: int</text>
+  <text class="field" x="58" y="214">genre: String; ageMinimum: int</text>
+
+  <rect class="box" x="450" y="70" width="310" height="200"/>
+  <rect class="head" x="450" y="70" width="310" height="42"/>
+  <text class="name" x="605" y="98" text-anchor="middle">Projection</text>
+  <line x1="450" y1="112" x2="760" y2="112" stroke="#334155"/>
+  <text class="field" x="468" y="139">id: Long</text>
+  <text class="field" x="468" y="164">film: Movie (JPA locale)</text>
+  <text class="field" x="468" y="189">dateHeure; nomSalle</text>
+  <text class="field" x="468" y="214">tarifUnitaire: BigDecimal</text>
+  <text class="field" x="468" y="239">placesTotales; placesRestantes; statut</text>
+  <path class="edge" d="M340 155 H450"/>
+  <text class="field" x="395" y="145" text-anchor="middle">1 — 0..*</text>
+
+  <rect class="box" x="40" y="315" width="340" height="160"/>
+  <rect class="head" x="40" y="315" width="340" height="42"/>
+  <text class="name" x="210" y="343" text-anchor="middle">SeatAllocation</text>
+  <line x1="40" y1="357" x2="380" y2="357" stroke="#334155"/>
+  <text class="field" x="58" y="384">reservationId: Long (distant)</text>
+  <text class="field" x="58" y="409">projection: Projection (JPA locale)</text>
+  <text class="field" x="58" y="434">nombrePlaces: int; status</text>
+
+  <rect class="box" x="450" y="315" width="310" height="110"/>
+  <rect class="head" x="450" y="315" width="310" height="42"/>
+  <text class="name" x="605" y="343" text-anchor="middle">CancelledReservation</text>
+  <line x1="450" y1="357" x2="760" y2="357" stroke="#334155"/>
+  <text class="field" x="468" y="384">reservationId: Long (distant)</text>
+  <text class="field" x="468" y="409">tombstone local, sans FK</text>
+  <path class="edge" d="M500 270 C500 300 380 300 330 315"/>
+  <text class="field" x="430" y="296">projection locale</text>
+
+  <rect class="note" x="450" y="450" width="310" height="56"/>
+  <text class="noteText" x="466" y="474">reservationId ne référence aucune ligne</text>
+  <text class="noteText" x="466" y="495">dans service-reservations (aucun FK).</text>
+</svg>

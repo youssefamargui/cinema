@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="470" viewBox="0 0 800 470" role="img" aria-labelledby="title desc">
+  <title id="title">Diagramme de classes du service notifications</title>
+  <desc id="desc">NotificationKafkaConsumer lit un SagaEvent partagé et enregistre son eventId dans ProcessedEvent. reservationId est une donnée distante du message sans clé étrangère.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#334155"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #172033; }
+      .title { font-size: 24px; font-weight: 700; }
+      .box { fill: #ffffff; stroke: #334155; stroke-width: 2; rx: 8; }
+      .head { fill: #dbeafe; stroke: #334155; stroke-width: 2; rx: 8; }
+      .name { font-size: 17px; font-weight: 700; }
+      .field { font-size: 14px; }
+      .note { fill: #fff7ed; stroke: #ea580c; stroke-width: 1.5; rx: 8; }
+      .noteText { font-size: 14px; fill: #9a3412; }
+      .edge { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="800" height="470" fill="#ffffff"/>
+  <text class="title" x="400" y="40" text-anchor="middle">service-notifications — base notifications</text>
+
+  <rect class="box" x="40" y="90" width="300" height="165"/>
+  <rect class="head" x="40" y="90" width="300" height="44"/>
+  <text class="name" x="190" y="119" text-anchor="middle">NotificationKafkaConsumer</text>
+  <line x1="40" y1="134" x2="340" y2="134" stroke="#334155"/>
+  <text class="field" x="58" y="162">consomme les événements Kafka</text>
+  <text class="field" x="58" y="189">demande l'envoi du courriel</text>
+  <text class="field" x="58" y="216">déduplique par eventId</text>
+
+  <rect class="box" x="450" y="90" width="300" height="150"/>
+  <rect class="head" x="450" y="90" width="300" height="44"/>
+  <text class="name" x="600" y="119" text-anchor="middle">SagaEvent (contrat partagé)</text>
+  <line x1="450" y1="134" x2="750" y2="134" stroke="#334155"/>
+  <text class="field" x="468" y="162">eventId: UUID; type: String</text>
+  <text class="field" x="468" y="189">reservationId: Long (distant)</text>
+  <text class="field" x="468" y="216">recipient: String; codeQR: String</text>
+  <path class="edge" d="M340 170 H450"/>
+  <text class="field" x="395" y="158" text-anchor="middle">consomme</text>
+
+  <rect class="box" x="220" y="305" width="360" height="120"/>
+  <rect class="head" x="220" y="305" width="360" height="42"/>
+  <text class="name" x="400" y="333" text-anchor="middle">ProcessedEvent (table locale)</text>
+  <line x1="220" y1="347" x2="580" y2="347" stroke="#334155"/>
+  <text class="field" x="240" y="374">eventId: UUID</text>
+  <text class="field" x="240" y="400">consumer: String</text>
+  <path class="edge" d="M190 255 C190 285 270 285 300 305"/>
+  <rect class="note" x="600" y="305" width="160" height="120"/>
+  <text class="noteText" x="615" y="332">Le message porte</text>
+  <text class="noteText" x="615" y="354">reservationId.</text>
+  <text class="noteText" x="615" y="383">Pas de FK vers</text>
+  <text class="noteText" x="615" y="405">reservations.</text>
+</svg>
