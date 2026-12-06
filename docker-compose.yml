@@ -31,60 +31,6 @@ services:
       timeout: 3s
       retries: 10
 
-  db-reservations:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: cineresa_reservations
-      POSTGRES_USER: cineresa
-      POSTGRES_PASSWORD: ${RESERVATIONS_DB_PASSWORD:?Define RESERVATIONS_DB_PASSWORD before starting Compose}
-    ports:
-      - "5435:5432"
-    volumes:
-      - reservations-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cineresa -d cineresa_reservations"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  db-paiements:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: cineresa_payments
-      POSTGRES_USER: cineresa
-      POSTGRES_PASSWORD: ${PAYMENTS_DB_PASSWORD:?Define PAYMENTS_DB_PASSWORD before starting Compose}
-    ports:
-      - "5436:5432"
-    volumes:
-      - payments-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cineresa -d cineresa_payments"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  rabbitmq:
-    image: rabbitmq:3-management-alpine
-    environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-cineresa}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Define RABBITMQ_PASSWORD before starting Compose}
-    ports:
-      - "5672:5672"
-      - "15672:15672"
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
-  mailhog:
-    image: mailhog/mailhog:v1.0.1
-    ports:
-      - "1025:1025"
-      - "8025:8025"
-
 volumes:
   films-data:
   users-data:
-  reservations-data:
-  payments-data:

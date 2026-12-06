@@ -10,8 +10,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
-
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -78,74 +76,4 @@ class FilmsApiTest {
                 .andExpect(jsonPath("$.message", containsString("séances")));
     }
 
-    @Test
-    void seatAllocationIsAtomicAndReleaseIsIdempotent() throws Exception {
-        long projectionId = createProjection(5);
-        UUID operationId = UUID.randomUUID();
-        String reserveBody = """
-                {"operationId":"%s","nombrePlaces":3}
-                """.formatted(operationId);
-
-        mockMvc.perform(post("/projections/{id}/seats/reserve", projectionId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(reserveBody))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.placesRestantes").value(2));
-
-        mockMvc.perform(post("/projections/{id}/seats/reserve", projectionId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(reserveBody))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.placesRestantes").value(2));
-
-        String releaseBody = """
-                {"operationId":"%s"}
-                """.formatted(operationId);
-        mockMvc.perform(post("/projections/{id}/seats/release", projectionId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(releaseBody))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.placesRestantes").value(5));
-
-        mockMvc.perform(post("/projections/{id}/seats/release", projectionId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(releaseBody))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.placesRestantes").value(5));
-
-        mockMvc.perform(post("/projections/{id}/seats/reserve", projectionId)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"operationId":"%s","nombrePlaces":6}
-                                """.formatted(UUID.randomUUID())))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("SEATS_UNAVAILABLE"));
-    }
-
-    private long createProjection(int seats) throws Exception {
-        String movieJson = mockMvc.perform(post("/movies")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"titre":"Film stock","dureeMinutes":90,"genre":"Comédie","ageMinimum":0}
-                                """))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        long movieId = objectMapper.readTree(movieJson).get("id").asLong();
-
-        String projectionBody = """
-                {
-                  "filmId": %d,
-                  "nomSalle": "Salle stock",
-                  "dateHeure": "%s",
-                  "tarifUnitaire": 10.00,
-                  "placesTotales": %d
-                }
-                """.formatted(movieId, LocalDateTime.now().plusDays(3).withNano(0), seats);
-        String projectionJson = mockMvc.perform(post("/projections")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(projectionBody))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(projectionJson).get("id").asLong();
-    }
 }

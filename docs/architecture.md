@@ -1,54 +1,33 @@
-# Architecture — Ciné-Résa
+# Architecture — Ciné-Résa, base V3
 
-## V0 — vue cible
+## Vue d'ensemble
 
-Le client doit accéder aux services par l'API Gateway. Eureka fournit la
-découverte des instances ; le Config Server centralise leur configuration.
-Chaque microservice métier possède sa propre base et reste seul responsable de
-ses données. Les références entre services sont des identifiants validés par
-appel distant, et non des clés étrangères interservices.
+La Gateway reçoit les requêtes client et découvre les services via Eureka.
+Le Config Server centralise la configuration. Les bases de données restent
+privées à chaque service métier.
 
 ```mermaid
 flowchart LR
-    Client --> Gateway
-    Gateway --> Eureka
+    Client --> Gateway[API Gateway]
+    Gateway --> Eureka[Eureka Server]
     Gateway --> Films[service-films]
     Gateway --> Users[service-utilisateurs]
-    Gateway --> Reservations[service-reservations]
-    Gateway --> Payments[service-paiements]
-    Films --> FilmsDB[(Base films)]
-    Users --> UsersDB[(Base utilisateurs)]
-    Reservations --> ReservationsDB[(Base réservations)]
-    Payments --> PaymentsDB[(Base paiements)]
     Config[Config Server] -. configuration .-> Gateway
     Config -. configuration .-> Films
     Config -. configuration .-> Users
-    Config -. configuration .-> Reservations
-    Config -. configuration .-> Payments
-    Config -. configuration .-> Notifications
-    Reservations -. OpenFeign V4 .-> Films
-    Reservations -. OpenFeign V4 .-> Users
-    Reservations -. OpenFeign V4 .-> Payments
-    Reservations -. RabbitMQ V5 / Kafka V7 .-> Broker
-    Broker --> Notifications[service-notifications]
-    Notifications --> SMTP[MailHog / SMTP local]
+    Films --> FilmsDB[(PostgreSQL films)]
+    Users --> UsersDB[(PostgreSQL utilisateurs)]
 ```
 
-## Services métier implémentés
-
-| Service | Port | Données détenues |
+| Composant | Port | Responsabilité |
 |---|---:|---|
-| service-films | 8081 | Films et séances ; `Projection.filmId` est une relation locale |
-| service-utilisateurs | 8084 | Utilisateurs, email unique et état actif |
-| service-reservations | 8082 | Réservations et identifiants distants utilisateur/séance |
-| service-paiements | 8083 | Paiements ; `reservationId` est une référence distante |
-| service-notifications | 8086 | Aucune base ; consomme les événements RabbitMQ |
+| Config Server | 8888 | Configuration externalisée depuis `config-repo/` |
+| Eureka Server | 8761 | Découverte des instances |
+| API Gateway | 8080 | Routage vers les services métier |
+| service-films | 8081 | CRUD films et séances |
+| service-utilisateurs | 8084 | CRUD et désactivation des utilisateurs |
 
-Chaque service suit les couches Controller → Service → Repository → Entity.
-Les contrôleurs reçoivent et renvoient des DTO ; les entités JPA ne sont pas
-exposées par l'API. Les bases PostgreSQL sont séparées.
-
-## Modèle V1
+## Modèle métier V1
 
 ```mermaid
 classDiagram
@@ -61,7 +40,6 @@ classDiagram
     }
     class Projection {
       Long id
-      Long filmId
       String nomSalle
       LocalDateTime dateHeure
       BigDecimal tarifUnitaire
@@ -76,100 +54,19 @@ classDiagram
       UserRole role
       boolean actif
     }
-    Movie "1" --> "0..*" Projection : relation locale
+    Movie "1" --> "0..*" Projection : relation JPA locale
 ```
 
-`User.id`, `Reservation.userId`, `Reservation.projectionId`,
-`Payment.reservationId` et `Reservation.paymentId` sont des identifiants distants ;
-aucune de ces références ne crée de clé étrangère entre bases.
+Les références vers d'autres services sont des identifiants, pas des clés
+étrangères inter-bases. Chaque service suit les couches Controller → Service →
+Repository → Entity et échange des DTO validés.
 
-## Modèle V4
+## Jalons de cette base
 
-```mermaid
-classDiagram
-    class Reservation {
-      Long id
-      Long userId
-      String userEmail
-      Long projectionId
-      int nombrePlaces
-      BigDecimal montant
-      ReservationStatus statut
-      String codeQR
-      Long paymentId
-      UUID inventoryOperationId
-      boolean placesLiberees
-    }
-    class Payment {
-      Long id
-      Long reservationId
-      BigDecimal montant
-      PaymentMethod moyen
-      PaymentStatus statut
-    }
-    Reservation ..> User : userId distant
-    Reservation ..> Projection : projectionId distant
-    Reservation ..> Payment : paymentId distant
-    Payment ..> Reservation : reservationId distant
-```
+- V0 : architecture et modèle documentés.
+- V1 : CRUD films, séances et utilisateurs, avec une base PostgreSQL par service.
+- V2 : enregistrement dynamique des instances auprès d'Eureka.
+- V3 : configuration externalisée et routage de la Gateway via Eureka.
 
-Les appels entre services valident ces références ; elles ne sont pas des
-relations JPA. L'identifiant `inventoryOperationId` permet de compenser une
-allocation de places même si la création de réservation échoue.
-
-## V4 — orchestration synchrone
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant R as service-reservations
-    participant U as service-utilisateurs
-    participant F as service-films
-    participant P as service-paiements
-    Client->>R: POST /reservations
-    R->>U: GET /users/{id}
-    R->>F: GET /projections/{id}
-    R->>F: POST /seats/reserve (operationId)
-    R->>R: enregistrer EN_ATTENTE_PAIEMENT
-    R->>P: POST /payments
-    P->>R: GET /reservations/{id}
-    P-->>R: ENCAISSE ou ECHOUE
-    R->>R: confirmer + générer QR
-    R-->>Client: 201 CONFIRMEE
-```
-
-Le stock est modifié par une mise à jour SQL conditionnelle, qui refuse les
-réservations concurrentes au-delà du nombre de places restant. Chaque
-allocation porte un UUID généré par l'orchestrateur : le même UUID ne débite
-pas deux fois le stock et la libération est idempotente.
-
-Si l'encaissement échoue, l'orchestrateur annule la réservation et libère les
-places. Si la réponse du service de paiement est perdue, il recherche le
-paiement par `reservationId` avant de compenser. Si cette vérification est
-indisponible, la réservation reste en attente et les places sont conservées :
-cela évite de libérer les places alors qu'un paiement a peut-être été encaissé.
-L'idempotence durable des requêtes métier et l'outbox restent des travaux du
-jalon V6/V7.
-
-## V5 — notifications asynchrones
-
-```mermaid
-sequenceDiagram
-    participant R as service-reservations
-    participant B as RabbitMQ
-    participant N as service-notifications
-    participant M as MailHog
-    R->>B: reservation.confirmed
-    B->>N: file durable
-    N->>M: SMTP
-    R->>B: reservation.cancelled / payment.refunded
-```
-
-L'échange `cineresa.notifications` route les trois événements vers des files
-durables distinctes. Les consommateurs réessaient trois fois ; les messages
-qui échouent sont envoyés à la dead-letter queue. Un arrêt du consommateur
-n'empêche pas l'orchestrateur de publier dans RabbitMQ. Les événements
-contiennent une copie de l'adresse courriel au moment de la réservation afin
-que l'annulation ne dépende pas d'un appel utilisateur supplémentaire.
-L'outbox transactionnelle et l'idempotence des consommateurs restent prévues
-pour V6/V7.
+La branche `v7-kafka` repart de cette base et réimplémente les opérations de
+réservation, paiement et notification avec une saga événementielle Kafka.

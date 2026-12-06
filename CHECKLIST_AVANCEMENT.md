@@ -1,168 +1,36 @@
-# Ciné-Résa — checklist d'avancement
+# Ciné-Résa — checklist, base V3
 
-## Base de l'évaluation
+Cette branche représente le point de départ V3 reconstruit du jalon V7. Le
+dépôt ne possédait pas de tag V3 : le commit initial contenait déjà les
+implémentations V0 à V5.
 
-Checklist établie à partir de `Cahier des charges — Ciné-Résa.pdf` et mise à
-jour après création du premier socle de code. Les cases distinguent les
-implémentations ajoutées des validations encore attendues :
+## V0 — Conception
 
-- **Défini dans le PDF** signifie que le besoin ou la conception est décrit,
-  pas que la fonctionnalité est implémentée.
-- **Implémenté** signifie que le code ou le livrable correspondant existe.
-- Les tests Maven des jalons V1, V4 et V5 passent avec H2 ; les validations
-  multi-services via Docker/Postman et les preuves demandées restent à faire.
+- [x] Architecture microservices et modèle initial documentés.
+- [x] Maven Wrapper et instructions de lancement ajoutés.
+- [ ] Valider le démarrage du projet sur une machine propre.
 
-## Vue d'ensemble
+## V1 — CRUD
 
-| Jalon | Sujet | État d'après les éléments fournis |
-|---|---|---|
-| V0 | Conception et documentation | Partiel : architecture et modèle documentés ; validation complète du README à faire |
-| V1 | Modèle de données et CRUD | Implémenté ; tests API Maven/H2 réussis ; Postman à exécuter |
-| V2 | Eureka / Service Discovery | Implémenté ; enregistrement réel et capture à vérifier |
-| V3 | Config Server et API Gateway | Implémenté ; chargement distant et routage réel à vérifier |
-| V4 | Réservations, paiements et OpenFeign | Implémenté ; tests API/H2 réussis ; démonstration multi-services à faire |
-| V5 | RabbitMQ et notifications | Implémenté ; démonstration réelle avec MailHog à faire |
-| V6 | Résilience, erreurs et idempotence | Exigences définies ; implémentation et tests à vérifier |
-| V7 | Saga événementielle Kafka | Conception spécifiée ; branche et implémentation à vérifier |
+- [x] CRUD films et séances.
+- [x] CRUD et désactivation des utilisateurs.
+- [x] DTO validés et bases PostgreSQL séparées.
+- [x] Collection Postman V1 et tests Maven/H2.
+- [ ] Exécuter les scénarios Postman sur les services avec PostgreSQL.
 
-## V0 — Conception et documentation
+## V2 — Eureka
 
-**Déjà décrit dans le PDF**
+- [x] Serveur Eureka et clients configurés.
+- [ ] Vérifier toutes les instances `UP` et conserver une preuve.
 
-- [x] Périmètre, acteurs, règles de gestion et cycle de vie d'une réservation.
-- [x] Architecture cible : quatre services métier initiaux, service de
-  notifications, infrastructure, bases séparées et brokers.
-- [x] Modèle de données et références interservices prévues par identifiant.
-- [x] Parcours de réservation synchrone et flux événementiels décrits.
+## V3 — Config Server et Gateway
 
-**Livrables et validations**
+- [x] Config Server et fichiers externalisés dans `config-repo/`.
+- [x] Gateway configurée avec routage `lb://` via Eureka.
+- [ ] Vérifier en direct l'application de la configuration distante.
+- [ ] Tester routage et load balancing avec deux instances.
 
-- [x] Schéma d'architecture et modèle initial documentés dans
-  [`docs/architecture.md`](docs/architecture.md).
-- [x] Diagramme des entités livrées en V1, avec la relation locale
-  `Movie`–`Projection`.
-- [x] Diagrammes des entités réservation et paiement, distinguant
-  les références distantes des relations locales.
-- [x] README avec prérequis, ports, lancement, routes et exemples d'API.
-- [x] Maven Wrapper ajouté pour éviter une installation Maven préalable.
-- [ ] Vérifier qu'une personne tierce peut lancer le projet en suivant seulement
-  le README et les commandes Docker.
+## Jalons ultérieurs
 
-## V1 — Modèle de données et CRUD
-
-- [x] `service-films` : CRUD des films et des séances.
-- [x] `service-utilisateurs` : création, lecture, modification et désactivation
-  des utilisateurs.
-- [x] Architecture en couches Entity → Repository → Service → Controller.
-- [x] DTO validés et mappés ; les entités ne sont pas exposées par l'API.
-- [x] Une base PostgreSQL dédiée par service, sans accès croisé.
-- [x] Collection Postman V1 avec scénarios CRUD et erreurs.
-- [x] Tests API Maven/H2 réussis pour la validation, les ressources absentes,
-  les conflits d'email, la désactivation et la suppression d'un film lié.
-- [ ] Exécuter tous les scénarios Postman sur les services démarrés avec
-  PostgreSQL.
-
-## V2 — Service Discovery (Eureka)
-
-- [x] Serveur Eureka configuré (port 8761).
-- [x] Clients Eureka configurés pour les services métier.
-- [ ] Vérifier que les instances apparaissent `UP` dans le tableau de bord.
-- [ ] Conserver une capture ou autre preuve de validation.
-
-## V3 — Config Server et API Gateway
-
-- [x] Config Server configuré (port 8888) avec fichiers externalisés dans
-  `config-repo/`.
-- [x] Clients configurés pour récupérer leur configuration distante.
-- [x] API Gateway configurée (port 8080) avec routage `lb://` via Eureka.
-- [ ] Tester les requêtes à travers la Gateway.
-- [ ] Vérifier le routage et le load balancing avec deux instances d'un même service.
-- [x] Vérifier que le Config Server sert bien la configuration métier depuis
-  `config-repo/`.
-- [ ] Confirmer au démarrage d'un service que les valeurs distantes sont
-  effectivement appliquées.
-- [ ] Documenter les ports, routes et procédure de démarrage.
-
-## V4 — Réservations et paiements synchrones (OpenFeign)
-
-- [x] Clients OpenFeign typés avec DTO dédiés pour les services concernés.
-- [x] Vérifier l'existence et l'état actif de l'utilisateur avant toute réservation.
-- [x] Vérifier la séance et réserver atomiquement les places avant l'encaissement.
-- [x] Calculer le montant côté serveur : tarif unitaire × nombre de places.
-- [x] Enregistrer la réservation en attente, encaisser, puis confirmer et générer
-  un QR code unique après succès du paiement.
-- [x] Ajouter la consultation d'une réservation enrichie par agrégation Feign.
-- [x] En cas d'échec, libérer les places et rembourser tout encaissement effectué.
-- [x] Collection Postman V4 : succès, utilisateur inconnu, places insuffisantes,
-  paiement refusé et annulation/remboursement.
-- [x] Tests API/H2 : parcours nominal, référence utilisateur, places atomiques,
-  paiement refusé, remboursement et consultation enrichie.
-- [ ] Tester le parcours complet avec les quatre services démarrés et vérifier
-  les états finaux sur PostgreSQL.
-- [ ] Tester l'indisponibilité des services distants et la récupération après
-  une réponse de paiement perdue.
-
-## V5 — Notifications asynchrones (RabbitMQ)
-
-- [x] Configurer RabbitMQ, exchange, files durables, retry et dead-letter queue.
-- [x] Publier les événements de confirmation, annulation et remboursement après
-  validation de l'opération métier.
-- [x] Implémenter les publishers et le service consommateur de notifications.
-- [x] Configurer l'envoi SMTP local via MailHog et les courriels de confirmation,
-  annulation et remboursement.
-- [x] Tester les courriels générés et la publication des événements depuis les
-  parcours de réservation avec des dépendances simulées.
-- [ ] Démontrer le parcours complet jusqu'à la réception du mail.
-- [x] Rendre les files durables pour que l'indisponibilité du consommateur
-  n'empêche pas la publication des notifications.
-- [ ] Vérifier en conditions réelles qu'une réservation aboutit consommateur
-  arrêté, puis que les messages sont reçus à son redémarrage.
-
-## V6 — Résilience, gestion d'erreurs et idempotence
-
-- [ ] Circuit Breaker Resilience4j avec fallback sur au moins deux appels Feign.
-- [ ] Timeouts et retry limité avec backoff sur les appels concernés.
-- [ ] Gestion centralisée des erreurs par service et format d'erreur cohérent.
-- [ ] Idempotence des créations de réservation et de paiement via
-  `Idempotency-Key` : un rejeu retourne le même résultat sans nouvel effet.
-- [ ] Rate Limiting sur la Gateway.
-- [ ] Tester les pannes, délais dépassés, compensations, ouverture du circuit
-  et rejeu d'une même clé dans Postman.
-- [ ] Vérifier que les erreurs sont explicites et qu'aucun stock ou paiement
-  n'est laissé dans un état incohérent.
-
-## V7 — Saga événementielle Kafka
-
-- [ ] Créer la branche `v7-kafka` à partir de V3, comme demandé.
-- [ ] Implémenter les topics et la saga de réservation, paiement, annulation
-  et remboursement.
-- [ ] Garantir l'idempotence des consommateurs et des opérations métier.
-- [ ] Enregistrer les événements traités dans la même transaction locale ;
-  publier après commit ou utiliser un outbox.
-- [ ] Traiter retry, backoff et dead-letter topic.
-- [ ] Reprendre les notifications avec Kafka et le Rate Limiting de la Gateway.
-- [ ] Tester les sept scénarios V7 décrits dans le PDF, notamment paiement
-  tardif, message dupliqué et annulation de séance.
-- [ ] Fournir les preuves de tests et de démonstration.
-
-## Livraison et points à clarifier
-
-- [x] Fournir les collections Postman V1 et V4.
-- [ ] Fournir la collection Postman V6.
-- [x] Ajouter des tests d'intégration des API et compensations V4 avec clients
-  Feign simulés et H2.
-- [ ] Vérifier le démarrage reproductible de tous les services et brokers avec
-  Docker Compose, les health checks et les dépendances.
-- [x] Aucun mot de passe réel de base ou RabbitMQ n'est codé dans le dépôt ;
-  les services les reçoivent par variables d'environnement.
-- [x] Syntaxe Docker Compose validée ; démarrage réel des conteneurs à vérifier.
-- [ ] Produire les preuves demandées : captures Eureka, tests Gateway, mails,
-  scénarios Postman et tests de résilience.
-- [ ] Confirmer avec l'enseignant le barème V5/V6 : le PDF indique que la grille
-  est ramenée à 10 éléments en regroupant deux lignes V5 et V6, et recommande
-  de faire confirmer ce découpage.
-
-## Prochaine étape
-
-Poursuivre avec V6 : résilience des appels, format d'erreurs cohérent,
-idempotence et limitation de débit. V7 reste ensuite à réaliser.
+V4–V7 ne font pas partie de cette base ; V7 sera développé sur la branche
+`v7-kafka`.

@@ -3,11 +3,8 @@ package fr.cineresa.films.service;
 import fr.cineresa.films.api.ProjectionDtos;
 import fr.cineresa.films.domain.Movie;
 import fr.cineresa.films.domain.Projection;
-import fr.cineresa.films.domain.SeatAllocationStatus;
 import fr.cineresa.films.repository.MovieRepository;
 import fr.cineresa.films.repository.ProjectionRepository;
-import fr.cineresa.films.repository.SeatAllocationRepository;
-import fr.cineresa.films.web.ConflictException;
 import fr.cineresa.films.web.NotFoundException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -20,13 +17,10 @@ import java.util.List;
 public class ProjectionService {
     private final ProjectionRepository projectionRepository;
     private final MovieRepository movieRepository;
-    private final SeatAllocationRepository allocationRepository;
 
-    public ProjectionService(ProjectionRepository projectionRepository, MovieRepository movieRepository,
-                             SeatAllocationRepository allocationRepository) {
+    public ProjectionService(ProjectionRepository projectionRepository, MovieRepository movieRepository) {
         this.projectionRepository = projectionRepository;
         this.movieRepository = movieRepository;
-        this.allocationRepository = allocationRepository;
     }
 
     public ProjectionDtos.Response create(ProjectionDtos.Request request) {
@@ -57,12 +51,7 @@ public class ProjectionService {
     }
 
     public void delete(Long id) {
-        Projection projection = requireProjection(id);
-        if (allocationRepository.existsByProjection_IdAndStatus(id, SeatAllocationStatus.RESERVED)) {
-            throw new ConflictException("PROJECTION_HAS_RESERVED_SEATS",
-                    "La séance ne peut pas être supprimée tant que des places sont réservées");
-        }
-        projectionRepository.delete(projection);
+        projectionRepository.delete(requireProjection(id));
     }
 
     private Projection requireProjection(Long id) {
