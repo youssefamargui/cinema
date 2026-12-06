@@ -1,9 +1,9 @@
 # Ciné-Résa
 
 Application de réservation de cinéma conçue en microservices. Les jalons V0 à
-V5 sont implémentés : CRUD films/séances et utilisateurs, infrastructure
-Spring Cloud, orchestration de réservation, paiement simulé et notifications
-asynchrones par RabbitMQ.
+V6 sont implémentés : CRUD films/séances et utilisateurs, infrastructure
+Spring Cloud, orchestration de réservation, paiement simulé, notifications
+asynchrones par RabbitMQ, résilience, idempotence et limitation de débit.
 
 ## État d'avancement
 
@@ -15,12 +15,16 @@ asynchrones par RabbitMQ.
   inventaire atomique, QR code, paiement et compensations.
 - **V5** : événements durables RabbitMQ et `service-notifications` envoie les
   courriels via SMTP local (MailHog).
-- **V6 à V7** : à réaliser ; consulter [`CHECKLIST_AVANCEMENT.md`](CHECKLIST_AVANCEMENT.md).
+- **V6** : circuits de résilience et timeouts pour les appels de lecture,
+  clés `Idempotency-Key` pour les créations de réservation/paiement, et
+  limitation globale de débit par IP via Redis.
+- **V7** : saga Kafka à réaliser ; consulter
+  [`CHECKLIST_AVANCEMENT.md`](CHECKLIST_AVANCEMENT.md).
 
 ## Prérequis
 
 - JDK 21 ou supérieur compatible avec Spring Boot 3
-- Docker Compose v2 pour démarrer PostgreSQL, RabbitMQ et MailHog
+- Docker Compose v2 pour démarrer PostgreSQL, RabbitMQ, MailHog et Redis
 
 Maven est téléchargé automatiquement par le Wrapper lors de sa première
 utilisation. Sous Windows, vérifier que `JAVA_HOME` pointe vers le dossier du
@@ -54,6 +58,18 @@ RabbitMQ : `localhost:5672` (console `http://localhost:15672`).
 MailHog : SMTP `localhost:1025`, boîte de réception
 `http://localhost:8025`. Le compte RabbitMQ par défaut est `cineresa` ;
 `RABBITMQ_USERNAME` permet de le modifier.
+
+Pour V6, démarrer Redis avec un mot de passe défini dans le terminal :
+
+```powershell
+$env:REDIS_PASSWORD = Read-Host "Mot de passe Redis"
+docker compose up -d redis
+```
+
+La Gateway utilise Redis pour limiter le débit à 10 requêtes par seconde avec
+un burst de 20 par adresse IP. Définir aussi `REDIS_PASSWORD` dans le terminal
+qui lance la Gateway. Les appels traversant la Gateway sont soumis à cette
+limite.
 
 ## Ordre de démarrage (V2/V3)
 
@@ -161,6 +177,7 @@ Les paramètres de connexion peuvent être surchargés avec `FILMS_DB_URL`,
 `RESERVATIONS_DB_USERNAME`, `RESERVATIONS_DB_PASSWORD`, `PAYMENTS_DB_URL`,
 `PAYMENTS_DB_USERNAME`, `PAYMENTS_DB_PASSWORD`, `RABBITMQ_HOST`,
 `RABBITMQ_PORT`, `RABBITMQ_USERNAME` et `RABBITMQ_PASSWORD`.
+La Gateway accepte aussi `REDIS_HOST`, `REDIS_PORT` et `REDIS_PASSWORD`.
 
 ## Réserver une séance (V4)
 
@@ -186,6 +203,30 @@ l'annulation avec remboursement.
 
 `POST /reservations/{id}/cancel` déclenche la compensation ; les places sont
 libérées une seule fois et un paiement encaissé est remboursé.
+
+### Résilience et idempotence (V6)
+
+Les créations de réservation et de paiement exigent un en-tête
+`Idempotency-Key` non vide (128 caractères maximum). Réutiliser la même clé
+avec le même contenu renvoie la ressource existante ; avec un contenu différent,
+la requête échoue avec `409 IDEMPOTENCY_KEY_REUSED`. Chaque nouvelle opération
+doit utiliser une clé unique. Exemple :
+
+```http
+Idempotency-Key: reservation-client-unique-001
+```
+
+Les lectures de l'utilisateur et de la séance lors de la réservation ont un
+timeout Feign de 2 s à la connexion et 3 s en lecture, un retry limité avec
+backoff et un circuit breaker. Une panne distante est renvoyée explicitement
+en `503` ; un utilisateur ou une séance absente reste une erreur `404`.
+Les appels d'écriture (inventaire et paiement) ne sont pas automatiquement
+réessayés, afin d'éviter de répéter un effet métier.
+
+La collection
+[`postman/V6-resilience-idempotency.postman_collection.json`](postman/V6-resilience-idempotency.postman_collection.json)
+contient les scénarios d'idempotence. Les vérifications de rate limiting et
+d'ouverture des circuits requièrent les services et Redis démarrés.
 
 ## API V1
 

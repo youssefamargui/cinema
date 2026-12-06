@@ -27,6 +27,7 @@ import java.util.Map;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -67,8 +68,8 @@ class ReservationsApiTest {
             return new ReservationDtos.InventoryResponse(request.operationId(), 12L,
                     request.nombrePlaces(), "RESERVED", 8);
         });
-        when(paymentClient.create(any())).thenAnswer(invocation -> {
-            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(0);
+        when(paymentClient.create(any(), any())).thenAnswer(invocation -> {
+            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(1);
             return new ReservationDtos.PaymentResponse(31L, request.reservationId(),
                     request.montant(), request.moyen(), "ENCAISSE");
         });
@@ -79,6 +80,7 @@ class ReservationsApiTest {
                         invocation.getArgument(0), new BigDecimal("24.00"), "CARTE", "ENCAISSE"));
 
         String response = mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "reservation-success-7")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":7,"projectionId":12,"nombrePlaces":2}
@@ -93,6 +95,26 @@ class ReservationsApiTest {
         JsonNode reservation = objectMapper.readTree(response);
         long reservationId = reservation.get("id").asLong();
         verify(notificationPublisher).reservationConfirmed(any());
+        mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "reservation-success-7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":7,"projectionId":12,"nombrePlaces":2}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(reservationId))
+                .andExpect(jsonPath("$.statut").value("CONFIRMEE"));
+        mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "reservation-success-7")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":7,"projectionId":12,"nombrePlaces":1}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        verify(inventoryClient, times(1)).reserve(eq(12L), any());
+        verify(paymentClient, times(1)).create(any(), any());
+
         mockMvc.perform(get("/reservations/{id}/details", reservationId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.utilisateur.email").value("amal@example.com"))
@@ -106,6 +128,7 @@ class ReservationsApiTest {
                 .thenReturn(new ReservationDtos.UserInfo(8L, "Inactif", "off@example.com", "SPECTATEUR", false));
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "inactive-user-8")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":8,"projectionId":12,"nombrePlaces":1}
@@ -114,6 +137,17 @@ class ReservationsApiTest {
                 .andExpect(jsonPath("$.code").value("USER_INACTIVE"));
 
         verify(inventoryClient, never()).reserve(any(), any());
+    }
+
+    @Test
+    void requiresIdempotencyKeyForReservationCreation() throws Exception {
+        mockMvc.perform(post("/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userId":7,"projectionId":12,"nombrePlaces":1}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 
     @Test
@@ -128,6 +162,7 @@ class ReservationsApiTest {
         });
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "free-projection-11")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":11,"projectionId":16,"nombrePlaces":1}
@@ -137,7 +172,7 @@ class ReservationsApiTest {
                 .andExpect(jsonPath("$.montant").value(0))
                 .andExpect(jsonPath("$.paymentId").doesNotExist());
 
-        verify(paymentClient, never()).create(any());
+        verify(paymentClient, never()).create(any(), any());
     }
 
     @Test
@@ -150,10 +185,11 @@ class ReservationsApiTest {
             return new ReservationDtos.InventoryResponse(request.operationId(), 17L,
                     request.nombrePlaces(), "RESERVED", 8);
         });
-        when(paymentClient.create(any())).thenThrow(feignError(500, "/payments"));
+        when(paymentClient.create(any(), any())).thenThrow(feignError(500, "/payments"));
         when(paymentClient.findByReservationId(any())).thenThrow(feignError(503, "/payments"));
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "uncertain-payment-17")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":17,"projectionId":17,"nombrePlaces":2}
@@ -172,6 +208,7 @@ class ReservationsApiTest {
         when(userClient.getUser(88L)).thenThrow(feignError(404, "/users/88"));
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "unknown-user-88")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":88,"projectionId":12,"nombrePlaces":1}
@@ -190,6 +227,7 @@ class ReservationsApiTest {
         when(inventoryClient.reserve(eq(15L), any())).thenThrow(feignError(409, "/projections/15/seats/reserve"));
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "insufficient-seats-10")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":10,"projectionId":15,"nombrePlaces":2}
@@ -197,10 +235,10 @@ class ReservationsApiTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("SEATS_UNAVAILABLE"));
 
-        verify(paymentClient, never()).create(any());
+        verify(paymentClient, never()).create(any(), any());
         mockMvc.perform(get("/reservations").param("userId", "10"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$[0].statut").value("ANNULEE"));
     }
 
     @Test
@@ -213,8 +251,8 @@ class ReservationsApiTest {
             return new ReservationDtos.InventoryResponse(request.operationId(), 14L,
                     request.nombrePlaces(), "RESERVED", 4);
         });
-        when(paymentClient.create(any())).thenAnswer(invocation -> {
-            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(0);
+        when(paymentClient.create(any(), any())).thenAnswer(invocation -> {
+            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(1);
             return new ReservationDtos.PaymentResponse(44L, request.reservationId(),
                     request.montant(), request.moyen(), "ECHOUE");
         });
@@ -229,6 +267,7 @@ class ReservationsApiTest {
         });
 
         mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "declined-payment-9")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":9,"projectionId":14,"nombrePlaces":1}
@@ -258,8 +297,8 @@ class ReservationsApiTest {
             ReservationDtos.InventoryReleaseRequest request = invocation.getArgument(1);
             return new ReservationDtos.InventoryResponse(request.operationId(), 18L, 2, "RELEASED", 10);
         });
-        when(paymentClient.create(any())).thenAnswer(invocation -> {
-            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(0);
+        when(paymentClient.create(any(), any())).thenAnswer(invocation -> {
+            ReservationDtos.PaymentCreateRequest request = invocation.getArgument(1);
             return new ReservationDtos.PaymentResponse(68L, request.reservationId(),
                     request.montant(), request.moyen(), "ENCAISSE");
         });
@@ -271,6 +310,7 @@ class ReservationsApiTest {
                         new BigDecimal("24.00"), "CARTE", "REMBOURSE"));
 
         String response = mockMvc.perform(post("/reservations")
+                        .header("Idempotency-Key", "refund-flow-18")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"userId":18,"projectionId":18,"nombrePlaces":2}

@@ -25,6 +25,9 @@ public class Reservation {
     @Column(length = 254)
     private String userEmail;
 
+    @Column(name = "idempotency_key", unique = true, length = 128)
+    private String idempotencyKey;
+
     @Column(nullable = false)
     private Long projectionId;
 
@@ -53,9 +56,10 @@ public class Reservation {
     }
 
     public Reservation(Long userId, String userEmail, Long projectionId, int nombrePlaces, BigDecimal montant,
-                       UUID inventoryOperationId) {
+                       UUID inventoryOperationId, String idempotencyKey) {
         this.userId = userId;
         this.userEmail = userEmail;
+        this.idempotencyKey = idempotencyKey;
         this.projectionId = projectionId;
         this.nombrePlaces = nombrePlaces;
         this.montant = montant;
@@ -102,6 +106,10 @@ public class Reservation {
 
     public String getUserEmail() {
         return userEmail;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public void recordUserEmail(String userEmail) {

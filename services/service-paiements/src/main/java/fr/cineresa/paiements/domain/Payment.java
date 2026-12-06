@@ -21,6 +21,9 @@ public class Payment {
     @Column(nullable = false, unique = true)
     private Long reservationId;
 
+    @Column(name = "idempotency_key", unique = true, length = 128)
+    private String idempotencyKey;
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal montant;
 
@@ -35,8 +38,10 @@ public class Payment {
     protected Payment() {
     }
 
-    public Payment(Long reservationId, BigDecimal montant, PaymentMethod moyen, PaymentStatus statut) {
+    public Payment(Long reservationId, String idempotencyKey, BigDecimal montant,
+                   PaymentMethod moyen, PaymentStatus statut) {
         this.reservationId = reservationId;
+        this.idempotencyKey = idempotencyKey;
         this.montant = montant;
         this.moyen = moyen;
         this.statut = statut;
@@ -55,6 +60,10 @@ public class Payment {
 
     public Long getReservationId() {
         return reservationId;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 
     public BigDecimal getMontant() {

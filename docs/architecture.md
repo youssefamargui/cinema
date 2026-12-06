@@ -148,8 +148,10 @@ places. Si la réponse du service de paiement est perdue, il recherche le
 paiement par `reservationId` avant de compenser. Si cette vérification est
 indisponible, la réservation reste en attente et les places sont conservées :
 cela évite de libérer les places alors qu'un paiement a peut-être été encaissé.
-L'idempotence durable des requêtes métier et l'outbox restent des travaux du
-jalon V6/V7.
+L'idempotence durable des requêtes de création est ajoutée en V6 avec une clé
+unique enregistrée en base avant l'effet métier. Les appels de lecture
+utilisateur et séance ont des timeouts, un retry Feign limité et un circuit
+breaker ; les appels d'écriture ne sont pas réessayés automatiquement.
 
 ## V5 — notifications asynchrones
 
@@ -172,4 +174,26 @@ n'empêche pas l'orchestrateur de publier dans RabbitMQ. Les événements
 contiennent une copie de l'adresse courriel au moment de la réservation afin
 que l'annulation ne dépende pas d'un appel utilisateur supplémentaire.
 L'outbox transactionnelle et l'idempotence des consommateurs restent prévues
-pour V6/V7.
+pour V7.
+
+## V6 — résilience, idempotence et limitation de débit
+
+```mermaid
+flowchart LR
+    Client --> Gateway[API Gateway]
+    Gateway -->|clé IP + quota| Redis[(Redis)]
+    Gateway --> Reservations[service-reservations]
+    Reservations -->|GET + timeout/retry/circuit| Users[service-utilisateurs]
+    Reservations -->|GET + timeout/retry/circuit| Films[service-films]
+    Reservations -->|POST non rejoué| Payments[service-paiements]
+```
+
+La Gateway applique un limiteur global par adresse IP via Redis : 10 jetons
+par seconde, avec une capacité de rafale de 20. Les créations de réservation et
+de paiement exigent une `Idempotency-Key` (128 caractères maximum), stockée
+avec une contrainte d'unicité. Un rejeu identique retourne la ressource
+existante ; une requête différente sous la même clé renvoie un conflit. Les
+deux appels Feign de lecture ont un timeout de connexion de 2 s, un timeout de
+lecture de 3 s et un circuit breaker distinct. Le retry limité avec backoff
+n'est appliqué qu'aux lectures ; les opérations d'inventaire et de paiement
+conservent leur logique explicite de récupération/compensation.

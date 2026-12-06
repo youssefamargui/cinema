@@ -40,6 +40,7 @@ class PaymentsApiTest {
                 {"reservationId":50,"montant":24.00,"moyen":"CARTE"}
                 """;
         String body = mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-50")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isCreated())
@@ -49,10 +50,12 @@ class PaymentsApiTest {
         long paymentId = payment.get("id").asLong();
 
         mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-50")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("PAYMENT_ALREADY_EXISTS"));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(payment.get("id").asLong()))
+                .andExpect(jsonPath("$.statut").value("ENCAISSE"));
 
         mockMvc.perform(post("/payments/{id}/refund", paymentId))
                 .andExpect(status().isOk())
@@ -73,6 +76,7 @@ class PaymentsApiTest {
                 .thenReturn(new PaymentDtos.ReservationResponse(61L, new BigDecimal("18.00"), "EN_ATTENTE_PAIEMENT"));
 
         mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-61")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"reservationId":61,"montant":20.00,"moyen":"CARTE"}
@@ -87,11 +91,46 @@ class PaymentsApiTest {
                 .thenReturn(new PaymentDtos.ReservationResponse(72L, new BigDecimal("12.00"), "CONFIRMEE"));
 
         mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-72")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"reservationId":72,"montant":12.00,"moyen":"CARTE"}
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("RESERVATION_NOT_PAYABLE"));
+    }
+
+    @Test
+    void rejectsReuseOfPaymentKeyWithDifferentRequest() throws Exception {
+        when(reservationClient.getReservation(83L))
+                .thenReturn(new PaymentDtos.ReservationResponse(83L, new BigDecimal("24.00"), "EN_ATTENTE_PAIEMENT"));
+
+        mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-83")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reservationId":83,"montant":24.00,"moyen":"CARTE"}
+                                """))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/payments")
+                        .header("Idempotency-Key", "payment-83")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reservationId":83,"montant":25.00,"moyen":"CARTE"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+    }
+
+    @Test
+    void requiresIdempotencyKey() throws Exception {
+        mockMvc.perform(post("/payments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"reservationId":99,"montant":10.00,"moyen":"CARTE"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
 }

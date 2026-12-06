@@ -1,0 +1,303 @@
+{
+  "info": {
+    "_postman_id": "f325d2f3-f708-4c98-bb8b-dc289f33aac9",
+    "name": "Ciné-Résa - V6 Résilience et idempotence",
+    "description": "Scénarios d'idempotence via Idempotency-Key et vérifications manuelles des circuits, timeouts et quotas. RabbitMQ/Redis doivent être démarrés; lancer le parcours normal avec PAYMENT_FORCE_DECLINE=false.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://localhost:8080" },
+    { "key": "userId", "value": "" },
+    { "key": "movieId", "value": "" },
+    { "key": "projectionId", "value": "" },
+    { "key": "reservationId", "value": "" },
+    { "key": "runId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Préparation",
+      "item": [
+        {
+          "name": "Créer un utilisateur",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Utilisateur V6\",\n  \"email\": \"{{uniqueEmail}}\",\n  \"role\": \"SPECTATEUR\"\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-utilisateurs/users"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = Date.now().toString();",
+                  "pm.collectionVariables.set('runId', runId);",
+                  "pm.collectionVariables.set('uniqueEmail', 'v6-' + runId + '@example.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Utilisateur créé', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('userId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un film",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titre\": \"Film V6 {{runId}}\",\n  \"dureeMinutes\": 105,\n  \"genre\": \"Science-fiction\",\n  \"ageMinimum\": 12\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-films/movies"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Film créé', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('movieId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une projection",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"filmId\": {{movieId}},\n  \"nomSalle\": \"Salle V6\",\n  \"dateHeure\": \"{{projectionDate}}\",\n  \"tarifUnitaire\": 12.00,\n  \"placesTotales\": 20\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-films/projections"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('projectionDate', new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 19));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Projection créée', function () { pm.response.to.have.status(201); });",
+                  "pm.collectionVariables.set('projectionId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Idempotence",
+      "item": [
+        {
+          "name": "Créer une réservation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "v6-reservation-{{runId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 2\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-reservations/reservations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Réservation confirmée', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().statut).to.eql('CONFIRMEE'); });",
+                  "pm.collectionVariables.set('reservationId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rejouer la réservation avec la même clé",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "v6-reservation-{{runId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 2\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-reservations/reservations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Même réservation, aucun nouvel effet', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('reservationId'))); pm.expect(pm.response.json().statut).to.eql('CONFIRMEE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refuser une clé rejouée avec un autre contenu",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "v6-reservation-{{runId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 1\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-reservations/reservations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Réutilisation incohérente refusée', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('IDEMPOTENCY_KEY_REUSED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rejouer le paiement de la réservation",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "reservation-payment-{{reservationId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationId\": {{reservationId}},\n  \"montant\": 24.00,\n  \"moyen\": \"CARTE\"\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-paiements/payments",
+            "description": "Rejoue la clé utilisée par l'orchestrateur; le même paiement est retourné."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Même paiement retourné', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().statut).to.eql('ENCAISSE'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refuser un rejeu du paiement avec un montant différent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "reservation-payment-{{reservationId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservationId\": {{reservationId}},\n  \"montant\": 25.00,\n  \"moyen\": \"CARTE\"\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-paiements/payments"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Montant différent refusé', function () { pm.response.to.have.status(409); pm.expect(pm.response.json().code).to.eql('IDEMPOTENCY_KEY_REUSED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Résilience (scénarios manuels)",
+      "item": [
+        {
+          "name": "Rate limit IP (à répéter rapidement)",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/service-films/movies",
+            "description": "Envoyer plus de 20 requêtes dans la même seconde (Collection Runner ou répétitions rapides). Au-delà du burst configuré, la Gateway doit renvoyer HTTP 429."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Réponse normale ou quota atteint', function () { pm.expect([200, 429]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Circuit service-utilisateurs (service à arrêter avant l'appel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "v6-outage-{{runId}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 1\n}"
+            },
+            "url": "{{gatewayUrl}}/api/service-reservations/reservations",
+            "description": "Arrêter service-utilisateurs et envoyer plusieurs fois. L'API doit répondre 503 avec un corps d'erreur cohérent; le circuit s'ouvre après les échecs configurés."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Dépendance indisponible signalée explicitement', function () { pm.response.to.have.status(503); pm.expect(pm.response.json().code).to.eql('DEPENDENCY_UNAVAILABLE'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

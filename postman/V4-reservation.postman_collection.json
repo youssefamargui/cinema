@@ -195,7 +195,10 @@
           "name": "Créer réservation - succès",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "reservation-{{runId}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 2\n}"
@@ -244,7 +247,10 @@
           "name": "Refuser un utilisateur inconnu",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "unknown-user-{{runId}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{unknownUserId}},\n  \"projectionId\": {{projectionId}},\n  \"nombrePlaces\": 1\n}"
@@ -267,7 +273,10 @@
           "name": "Refuser le stock insuffisant",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "insufficient-seats-{{runId}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{limitedProjectionId}},\n  \"nombrePlaces\": 2\n}"
@@ -290,7 +299,10 @@
           "name": "Refuser le paiement et compenser",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Idempotency-Key", "value": "declined-payment-{{runId}}" }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"userId\": {{userId}},\n  \"projectionId\": {{declineProjectionId}},\n  \"nombrePlaces\": 1\n}"

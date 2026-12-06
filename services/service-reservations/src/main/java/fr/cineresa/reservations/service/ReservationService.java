@@ -14,13 +14,16 @@ import fr.cineresa.reservations.web.ConflictException;
 import fr.cineresa.reservations.web.ForbiddenException;
 import fr.cineresa.reservations.web.NotFoundException;
 import fr.cineresa.reservations.web.ServiceUnavailableException;
+import org.springframework.cloud.client.circuitbreaker.CircuitBreakerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Service
 public class ReservationService {
@@ -30,19 +33,27 @@ public class ReservationService {
     private final InventoryClient inventoryClient;
     private final PaymentClient paymentClient;
     private final NotificationPublisher notificationPublisher;
+    private final CircuitBreakerFactory<?, ?> circuitBreakerFactory;
 
     public ReservationService(ReservationRepository reservationRepository, UserClient userClient,
                               ProjectionClient projectionClient, InventoryClient inventoryClient,
-                              PaymentClient paymentClient, NotificationPublisher notificationPublisher) {
+                              PaymentClient paymentClient, NotificationPublisher notificationPublisher,
+                              CircuitBreakerFactory<?, ?> circuitBreakerFactory) {
         this.reservationRepository = reservationRepository;
         this.userClient = userClient;
         this.projectionClient = projectionClient;
         this.inventoryClient = inventoryClient;
         this.paymentClient = paymentClient;
         this.notificationPublisher = notificationPublisher;
+        this.circuitBreakerFactory = circuitBreakerFactory;
     }
 
-    public ReservationDtos.Response create(ReservationDtos.CreateRequest request) {
+    public ReservationDtos.Response create(ReservationDtos.CreateRequest request, String idempotencyKey) {
+        Reservation replay = reservationRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+        if (replay != null) {
+            return replay(replay, request);
+        }
+
         ReservationDtos.UserInfo user = getUser(request.userId());
         if (!user.actif()) {
             throw new ForbiddenException("USER_INACTIVE", "L'utilisateur est désactivé");
@@ -55,30 +66,38 @@ public class ReservationService {
         BigDecimal amount = projection.tarifUnitaire().multiply(BigDecimal.valueOf(request.nombrePlaces()));
         UUID inventoryOperationId = UUID.randomUUID();
 
+        Reservation reservation;
+        try {
+            reservation = reservationRepository.save(new Reservation(
+                    request.userId(), user.email(), request.projectionId(),
+                    request.nombrePlaces(), amount, inventoryOperationId, idempotencyKey));
+        } catch (DataIntegrityViolationException ex) {
+            Reservation concurrentReplay = reservationRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+            if (concurrentReplay != null) {
+                return replay(concurrentReplay, request);
+            }
+            throw ex;
+        } catch (DataAccessException ex) {
+            throw new ServiceUnavailableException("Impossible d'enregistrer la clé d'idempotence de la réservation");
+        }
+
         try {
             inventoryClient.reserve(request.projectionId(),
                     new ReservationDtos.InventoryReserveRequest(inventoryOperationId, request.nombrePlaces()));
         } catch (FeignException ex) {
             if (ex.status() == 409) {
+                cancelBeforeAllocation(reservation);
                 throw new ConflictException("SEATS_UNAVAILABLE",
                         "Places insuffisantes pour la projection " + request.projectionId());
             }
             if (ex.status() == 404) {
+                cancelBeforeAllocation(reservation);
                 throw new NotFoundException("PROJECTION_NOT_FOUND",
                         "Séance introuvable : " + request.projectionId());
             }
             releaseAfterUncertainReserve(request.projectionId(), inventoryOperationId);
+            cancelBeforeAllocation(reservation);
             throw new ServiceUnavailableException("Impossible de réserver les places auprès de service-films");
-        }
-
-        Reservation reservation;
-        try {
-            reservation = reservationRepository.save(new Reservation(
-                    request.userId(), user.email(), request.projectionId(),
-                    request.nombrePlaces(), amount, inventoryOperationId));
-        } catch (DataAccessException ex) {
-            releaseAfterUncertainReserve(request.projectionId(), inventoryOperationId);
-            throw new ServiceUnavailableException("Impossible d'enregistrer la réservation après le blocage des places");
         }
 
         if (amount.signum() == 0) {
@@ -87,8 +106,8 @@ public class ReservationService {
 
         ReservationDtos.PaymentResponse payment;
         try {
-            payment = paymentClient.create(new ReservationDtos.PaymentCreateRequest(
-                    reservation.getId(), amount, "CARTE"));
+            payment = paymentClient.create("reservation-payment-" + reservation.getId(),
+                    new ReservationDtos.PaymentCreateRequest(reservation.getId(), amount, "CARTE"));
         } catch (FeignException ex) {
             payment = recoverPayment(reservation);
             if (payment == null) {
@@ -189,7 +208,8 @@ public class ReservationService {
 
     private ReservationDtos.UserInfo getUser(Long id) {
         try {
-            return userClient.getUser(id);
+            return callWithCircuitBreaker("user-service", () -> userClient.getUser(id),
+                    "Impossible de vérifier l'utilisateur auprès de service-utilisateurs");
         } catch (FeignException.NotFound ex) {
             throw new NotFoundException("USER_NOT_FOUND", "Utilisateur introuvable : " + id);
         } catch (FeignException ex) {
@@ -199,12 +219,22 @@ public class ReservationService {
 
     private ProjectionClient.ProjectionResponse getProjection(Long id) {
         try {
-            return projectionClient.getProjection(id);
+            return callWithCircuitBreaker("projection-service", () -> projectionClient.getProjection(id),
+                    "Impossible de récupérer la séance auprès de service-films");
         } catch (FeignException.NotFound ex) {
             throw new NotFoundException("PROJECTION_NOT_FOUND", "Séance introuvable : " + id);
         } catch (FeignException ex) {
             throw new ServiceUnavailableException("Impossible de récupérer la séance auprès de service-films");
         }
+    }
+
+    private <T> T callWithCircuitBreaker(String id, Supplier<T> call, String unavailableMessage) {
+        return circuitBreakerFactory.create(id).run(call, failure -> {
+            if (failure instanceof FeignException.NotFound notFound) {
+                throw notFound;
+            }
+            throw new ServiceUnavailableException(unavailableMessage);
+        });
     }
 
     private ReservationDtos.PaymentResponse recoverPayment(Reservation reservation) {
@@ -278,6 +308,12 @@ public class ReservationService {
         }
     }
 
+    private void cancelBeforeAllocation(Reservation reservation) {
+        reservation.cancel();
+        reservation.markSeatsReleased();
+        reservationRepository.save(reservation);
+    }
+
     private Reservation requireReservation(Long id) {
         return reservationRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("RESERVATION_NOT_FOUND", "Réservation introuvable : " + id));
@@ -287,5 +323,15 @@ public class ReservationService {
         return new ReservationDtos.Response(reservation.getId(), reservation.getUserId(),
                 reservation.getProjectionId(), reservation.getNombrePlaces(), reservation.getMontant(),
                 reservation.getStatut(), reservation.getCodeQR(), reservation.getPaymentId());
+    }
+
+    private ReservationDtos.Response replay(Reservation reservation, ReservationDtos.CreateRequest request) {
+        if (!reservation.getUserId().equals(request.userId())
+                || !reservation.getProjectionId().equals(request.projectionId())
+                || reservation.getNombrePlaces() != request.nombrePlaces()) {
+            throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
+                    "Cette clé d'idempotence a déjà été utilisée avec une autre requête");
+        }
+        return toResponse(reservation);
     }
 }

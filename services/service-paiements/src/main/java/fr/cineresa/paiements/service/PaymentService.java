@@ -10,6 +10,7 @@ import fr.cineresa.paiements.web.ConflictException;
 import fr.cineresa.paiements.web.NotFoundException;
 import fr.cineresa.paiements.web.ServiceUnavailableException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,12 @@ public class PaymentService {
         this.forceDecline = forceDecline;
     }
 
-    public PaymentDtos.Response create(PaymentDtos.CreateRequest request) {
+    public PaymentDtos.Response create(PaymentDtos.CreateRequest request, String idempotencyKey) {
+        Payment existing = paymentRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+        if (existing != null) {
+            return replay(existing, request);
+        }
+
         PaymentDtos.ReservationResponse reservation;
         try {
             reservation = reservationClient.getReservation(request.reservationId());
@@ -54,9 +60,18 @@ public class PaymentService {
         }
 
         PaymentStatus status = forceDecline ? PaymentStatus.ECHOUE : PaymentStatus.ENCAISSE;
-        Payment payment = paymentRepository.save(new Payment(
-                request.reservationId(), reservation.montant(), request.moyen(), status));
-        return toResponse(payment);
+        try {
+            Payment payment = paymentRepository.save(new Payment(
+                    request.reservationId(), idempotencyKey, reservation.montant(), request.moyen(), status));
+            return toResponse(payment);
+        } catch (DataIntegrityViolationException ex) {
+            Payment concurrentReplay = paymentRepository.findByIdempotencyKey(idempotencyKey).orElse(null);
+            if (concurrentReplay != null) {
+                return replay(concurrentReplay, request);
+            }
+            throw new ConflictException("PAYMENT_ALREADY_EXISTS",
+                    "Un paiement existe déjà pour cette réservation");
+        }
     }
 
     @Transactional(readOnly = true)
@@ -92,5 +107,15 @@ public class PaymentService {
     private PaymentDtos.Response toResponse(Payment payment) {
         return new PaymentDtos.Response(payment.getId(), payment.getReservationId(),
                 payment.getMontant(), payment.getMoyen(), payment.getStatut());
+    }
+
+    private PaymentDtos.Response replay(Payment payment, PaymentDtos.CreateRequest request) {
+        if (!payment.getReservationId().equals(request.reservationId())
+                || payment.getMontant().compareTo(request.montant()) != 0
+                || payment.getMoyen() != request.moyen()) {
+            throw new ConflictException("IDEMPOTENCY_KEY_REUSED",
+                    "Cette clé d'idempotence a déjà été utilisée avec une autre requête");
+        }
+        return toResponse(payment);
     }
 }

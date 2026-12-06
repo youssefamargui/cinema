@@ -22,7 +22,7 @@ implémentations ajoutées des validations encore attendues :
 | V3 | Config Server et API Gateway | Implémenté ; chargement distant et routage réel à vérifier |
 | V4 | Réservations, paiements et OpenFeign | Implémenté ; tests API/H2 réussis ; démonstration multi-services à faire |
 | V5 | RabbitMQ et notifications | Implémenté ; démonstration réelle avec MailHog à faire |
-| V6 | Résilience, erreurs et idempotence | Exigences définies ; implémentation et tests à vérifier |
+| V6 | Résilience, erreurs et idempotence | Implémenté ; tests ciblés Maven réussis ; démonstration distribuée à faire |
 | V7 | Saga événementielle Kafka | Conception spécifiée ; branche et implémentation à vérifier |
 
 ## V0 — Conception et documentation
@@ -120,16 +120,24 @@ implémentations ajoutées des validations encore attendues :
 
 ## V6 — Résilience, gestion d'erreurs et idempotence
 
-- [ ] Circuit Breaker Resilience4j avec fallback sur au moins deux appels Feign.
-- [ ] Timeouts et retry limité avec backoff sur les appels concernés.
-- [ ] Gestion centralisée des erreurs par service et format d'erreur cohérent.
-- [ ] Idempotence des créations de réservation et de paiement via
+- [x] Circuit Breaker Resilience4j avec fallback sur les lectures Feign
+  utilisateur et séance ; les erreurs distantes sont renvoyées en `503`.
+- [x] Timeouts (2 s connexion, 3 s lecture) et retry limité avec backoff pour
+  les appels de lecture ; les appels avec effets de bord ne sont pas réessayés.
+- [x] Gestion des erreurs avec format cohérent et réponses explicites,
+  notamment `404`, `409` et `503`.
+- [x] Idempotence des créations de réservation et de paiement via
   `Idempotency-Key` : un rejeu retourne le même résultat sans nouvel effet.
-- [ ] Rate Limiting sur la Gateway.
-- [ ] Tester les pannes, délais dépassés, compensations, ouverture du circuit
-  et rejeu d'une même clé dans Postman.
+- [x] Rate Limiting global sur la Gateway via Redis, par adresse IP
+  (10 requêtes/s, burst 20).
+- [x] Tests Maven/H2 ciblés des API de réservation et de paiement réussis,
+  incluant les clés manquantes, rejouées et réutilisées avec un autre contenu.
+- [x] Collection Postman V6 ajoutée avec rejouage de réservation/paiement et
+  conflit de contenu.
+- [ ] Tester en conditions réelles les pannes, délais dépassés, compensations,
+  ouverture du circuit et limitation de débit via Postman.
 - [ ] Vérifier que les erreurs sont explicites et qu'aucun stock ou paiement
-  n'est laissé dans un état incohérent.
+  n'est laissé dans un état incohérent lors des scénarios distribués.
 
 ## V7 — Saga événementielle Kafka
 
@@ -148,14 +156,15 @@ implémentations ajoutées des validations encore attendues :
 ## Livraison et points à clarifier
 
 - [x] Fournir les collections Postman V1 et V4.
-- [ ] Fournir la collection Postman V6.
+- [x] Fournir la collection Postman V6.
 - [x] Ajouter des tests d'intégration des API et compensations V4 avec clients
   Feign simulés et H2.
 - [ ] Vérifier le démarrage reproductible de tous les services et brokers avec
   Docker Compose, les health checks et les dépendances.
 - [x] Aucun mot de passe réel de base ou RabbitMQ n'est codé dans le dépôt ;
   les services les reçoivent par variables d'environnement.
-- [x] Syntaxe Docker Compose validée ; démarrage réel des conteneurs à vérifier.
+- [ ] Syntaxe Docker Compose avec Redis à valider ; démarrage réel des
+  conteneurs à vérifier.
 - [ ] Produire les preuves demandées : captures Eureka, tests Gateway, mails,
   scénarios Postman et tests de résilience.
 - [ ] Confirmer avec l'enseignant le barème V5/V6 : le PDF indique que la grille
@@ -164,5 +173,6 @@ implémentations ajoutées des validations encore attendues :
 
 ## Prochaine étape
 
-Poursuivre avec V6 : résilience des appels, format d'erreurs cohérent,
-idempotence et limitation de débit. V7 reste ensuite à réaliser.
+Exécuter la démonstration intégrée V6 avec PostgreSQL, RabbitMQ, Redis et les
+services lancés ; conserver les preuves demandées. V7 (saga Kafka) reste ensuite
+à réaliser.
