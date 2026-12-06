@@ -31,7 +31,15 @@ Eureka utilise 8761 et le Config Server 8888.
 
 Sous Windows, vérifier que `JAVA_HOME` pointe vers un JDK valide. Dans chaque
 terminal PowerShell qui démarre un service, définir la variable de mot de passe
-de sa base avant de lancer Maven.
+de sa base avant de lancer Maven. Démarrer Docker Desktop avec le moteur Linux,
+puis vérifier que le démon répond :
+
+```powershell
+docker info --format '{{.ServerVersion}}'
+```
+
+Si cette commande échoue avec une erreur de connexion au pipe Docker, attendre
+que Docker Desktop soit prêt avant d'exécuter Compose.
 
 ## Démarrer l'infrastructure
 

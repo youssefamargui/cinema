@@ -81,7 +81,10 @@ l'orchestration synchrone par une saga Kafka.
 - [ ] Vérifier le traitement réel des messages en `.DLT` et la récupération
   après redémarrage.
 - [x] README, architecture et checklist mis à jour.
-- [ ] Commit et push de `v7-kafka`.
+- [x] Branche `v7-kafka` poussée sur `origin`; commit `72394af`.
+- [x] Tag reconstruit `V3` poussé sur `origin`.
+- [ ] Relancer l'infrastructure une fois le démon Docker disponible, puis faire
+  les vérifications bout en bout.
 
 ## Variables Compose
 
