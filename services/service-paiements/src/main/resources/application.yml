@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: service-paiements
+  config:
+    import: optional:configserver:http://localhost:8888
+  datasource:
+    url: ${PAYMENTS_DB_URL:jdbc:postgresql://localhost:5436/cineresa_payments}
+    username: ${PAYMENTS_DB_USERNAME:cineresa}
+    password: ${PAYMENTS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+
+server:
+  port: ${SERVER_PORT:8083}
+
+cineresa:
+  payment:
+    force-decline: ${PAYMENT_FORCE_DECLINE:false}

@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: service-films
+  config:
+    import: optional:configserver:http://localhost:8888
+  datasource:
+    url: ${FILMS_DB_URL:jdbc:postgresql://localhost:5433/cineresa_films}
+    username: ${FILMS_DB_USERNAME:cineresa}
+    password: ${FILMS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+server:
+  port: ${SERVER_PORT:8081}

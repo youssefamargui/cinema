@@ -1,0 +1,15 @@
+server:
+  port: ${SERVER_PORT:8084}
+
+spring:
+  datasource:
+    url: ${USERS_DB_URL:jdbc:postgresql://localhost:5434/cineresa_users}
+    username: ${USERS_DB_USERNAME:cineresa}
+    password: ${USERS_DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true

@@ -1,0 +1,136 @@
+{
+  "info": {
+    "_postman_id": "9b4900e7-9eab-4c12-ae5a-5f6bb0a82991",
+    "name": "Ciné-Résa — V1 CRUD",
+    "description": "Scénarios CRUD films, séances et utilisateurs. Démarrer service-films sur 8081 et service-utilisateurs sur 8084.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "filmsUrl", "value": "http://localhost:8081" },
+    { "key": "usersUrl", "value": "http://localhost:8084" },
+    { "key": "movieId", "value": "1" },
+    { "key": "projectionId", "value": "1" },
+    { "key": "userId", "value": "1" },
+    { "key": "futureDate", "value": "2030-06-15T20:30:00" }
+  ],
+  "item": [
+    {
+      "name": "Films",
+      "item": [
+        {
+          "name": "Créer un film",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Film créé', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('movieId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"titre\":\"Le Voyage\",\"dureeMinutes\":112,\"genre\":\"Aventure\",\"ageMinimum\":10}" },
+            "url": "{{filmsUrl}}/movies"
+          }
+        },
+        {
+          "name": "Lister les films",
+          "request": { "method": "GET", "url": "{{filmsUrl}}/movies" }
+        },
+        {
+          "name": "Lire un film",
+          "request": { "method": "GET", "url": "{{filmsUrl}}/movies/{{movieId}}" }
+        },
+        {
+          "name": "Modifier un film",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"titre\":\"Le Voyage — version modifiée\",\"dureeMinutes\":115,\"genre\":\"Aventure\",\"ageMinimum\":10}" },
+            "url": "{{filmsUrl}}/movies/{{movieId}}"
+          }
+        },
+        {
+          "name": "Créer une séance",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Séance créée', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('projectionId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"filmId\":{{movieId}},\"nomSalle\":\"Salle 1\",\"dateHeure\":\"{{futureDate}}\",\"tarifUnitaire\":12.00,\"placesTotales\":120}" },
+            "url": "{{filmsUrl}}/projections"
+          }
+        },
+        {
+          "name": "Lister les séances d'un film",
+          "request": { "method": "GET", "url": "{{filmsUrl}}/projections?filmId={{movieId}}" }
+        },
+        {
+          "name": "Lire une séance",
+          "request": { "method": "GET", "url": "{{filmsUrl}}/projections/{{projectionId}}" }
+        },
+        {
+          "name": "Modifier une séance",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"filmId\":{{movieId}},\"nomSalle\":\"Salle 2\",\"dateHeure\":\"{{futureDate}}\",\"tarifUnitaire\":13.00,\"placesTotales\":120}" },
+            "url": "{{filmsUrl}}/projections/{{projectionId}}"
+          }
+        },
+        {
+          "name": "Supprimer une séance",
+          "request": { "method": "DELETE", "url": "{{filmsUrl}}/projections/{{projectionId}}" }
+        },
+        {
+          "name": "Supprimer un film",
+          "request": { "method": "DELETE", "url": "{{filmsUrl}}/movies/{{movieId}}" }
+        },
+        {
+          "name": "Erreur — film absent",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Film absent renvoie 404', () => pm.response.to.have.status(404));"] } }],
+          "request": { "method": "GET", "url": "{{filmsUrl}}/movies/999999" }
+        }
+      ]
+    },
+    {
+      "name": "Utilisateurs",
+      "item": [
+        {
+          "name": "Créer un utilisateur",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Utilisateur créé', () => pm.response.to.have.status(201));", "if (pm.response.code === 201) pm.collectionVariables.set('userId', pm.response.json().id);"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nom\":\"Amal Benali\",\"email\":\"amal.{{$guid}}@example.com\",\"role\":\"SPECTATEUR\"}" },
+            "url": "{{usersUrl}}/users"
+          }
+        },
+        {
+          "name": "Lister les utilisateurs",
+          "request": { "method": "GET", "url": "{{usersUrl}}/users" }
+        },
+        {
+          "name": "Lire un utilisateur",
+          "request": { "method": "GET", "url": "{{usersUrl}}/users/{{userId}}" }
+        },
+        {
+          "name": "Modifier un utilisateur",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nom\":\"Amal Benali\",\"email\":\"amal.modifie@example.com\",\"role\":\"SPECTATEUR\"}" },
+            "url": "{{usersUrl}}/users/{{userId}}"
+          }
+        },
+        {
+          "name": "Désactiver un utilisateur",
+          "request": { "method": "DELETE", "url": "{{usersUrl}}/users/{{userId}}" }
+        },
+        {
+          "name": "Erreur — email invalide",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Email invalide renvoie 400', () => pm.response.to.have.status(400));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"nom\":\"Test\",\"email\":\"invalide\",\"role\":\"SPECTATEUR\"}" },
+            "url": "{{usersUrl}}/users"
+          }
+        }
+      ]
+    }
+  ]
+}
