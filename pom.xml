@@ -10,11 +10,15 @@
     <packaging>pom</packaging>
 
     <modules>
+        <module>shared/kafka-events</module>
         <module>infra/config-server</module>
         <module>infra/eureka-server</module>
         <module>infra/api-gateway</module>
         <module>services/service-films</module>
         <module>services/service-utilisateurs</module>
+        <module>services/service-paiements</module>
+        <module>services/service-reservations</module>
+        <module>services/service-notifications</module>
     </modules>
 
     <properties>

@@ -3,8 +3,19 @@ spring:
     name: api-gateway
   config:
     import: optional:configserver:http://localhost:8888
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
   cloud:
     gateway:
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            redis-rate-limiter.replenishRate: 10
+            redis-rate-limiter.burstCapacity: 20
+            key-resolver: "#{@clientAddressKeyResolver}"
       routes:
         - id: service-films
           uri: lb://service-films
@@ -16,6 +27,18 @@ spring:
           uri: lb://service-utilisateurs
           predicates:
             - Path=/api/service-utilisateurs/**
+          filters:
+            - StripPrefix=2
+        - id: service-reservations
+          uri: lb://service-reservations
+          predicates:
+            - Path=/api/service-reservations/**
+          filters:
+            - StripPrefix=2
+        - id: service-paiements
+          uri: lb://service-paiements
+          predicates:
+            - Path=/api/service-paiements/**
           filters:
             - StripPrefix=2
 server:

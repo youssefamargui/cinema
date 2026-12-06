@@ -10,6 +10,12 @@ spring:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
+  kafka:
+    listener:
+      auto-startup: false
 eureka:
   client:
     enabled: false
+cineresa:
+  kafka:
+    outbox-enabled: false

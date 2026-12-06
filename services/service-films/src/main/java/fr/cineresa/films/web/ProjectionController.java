@@ -53,4 +53,9 @@ public class ProjectionController {
     public void delete(@PathVariable("id") Long id) {
         projectionService.delete(id);
     }
+
+    @PostMapping("/{id}/cancel")
+    public ProjectionDtos.Response cancel(@PathVariable("id") Long id) {
+        return projectionService.cancel(id);
+    }
 }

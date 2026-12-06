@@ -1,10 +1,16 @@
 package fr.cineresa.films.service;
 
 import fr.cineresa.films.api.ProjectionDtos;
+import fr.cineresa.contracts.kafka.SagaEventFactory;
+import fr.cineresa.contracts.kafka.SagaEventType;
 import fr.cineresa.films.domain.Movie;
 import fr.cineresa.films.domain.Projection;
+import fr.cineresa.films.domain.SeatAllocationStatus;
 import fr.cineresa.films.repository.MovieRepository;
 import fr.cineresa.films.repository.ProjectionRepository;
+import fr.cineresa.films.messaging.SagaOutbox;
+import fr.cineresa.films.repository.SeatAllocationRepository;
+import fr.cineresa.films.web.ConflictException;
 import fr.cineresa.films.web.NotFoundException;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -17,10 +23,15 @@ import java.util.List;
 public class ProjectionService {
     private final ProjectionRepository projectionRepository;
     private final MovieRepository movieRepository;
+    private final SeatAllocationRepository allocationRepository;
+    private final SagaOutbox sagaOutbox;
 
-    public ProjectionService(ProjectionRepository projectionRepository, MovieRepository movieRepository) {
+    public ProjectionService(ProjectionRepository projectionRepository, MovieRepository movieRepository,
+                             SeatAllocationRepository allocationRepository, SagaOutbox sagaOutbox) {
         this.projectionRepository = projectionRepository;
         this.movieRepository = movieRepository;
+        this.allocationRepository = allocationRepository;
+        this.sagaOutbox = sagaOutbox;
     }
 
     public ProjectionDtos.Response create(ProjectionDtos.Request request) {
@@ -51,7 +62,22 @@ public class ProjectionService {
     }
 
     public void delete(Long id) {
+        if (allocationRepository.existsByProjection_IdAndStatus(id, SeatAllocationStatus.RESERVED)) {
+            throw new ConflictException("PROJECTION_HAS_RESERVED_SEATS",
+                    "La séance ne peut pas être supprimée tant que des places sont réservées");
+        }
         projectionRepository.delete(requireProjection(id));
+    }
+
+    public ProjectionDtos.Response cancel(Long id) {
+        Projection projection = requireProjection(id);
+        if (projection.getStatut() != fr.cineresa.films.domain.ProjectionStatus.ANNULEE) {
+            projection.cancel();
+            projectionRepository.save(projection);
+            sagaOutbox.enqueue(SagaEventFactory.create(SagaEventType.SCREENING_CANCELLED, null, id,
+                    null, null, null, null, null, null, "SCREENING_CANCELLED"));
+        }
+        return toResponse(projection);
     }
 
     private Projection requireProjection(Long id) {

@@ -1,0 +1,22 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+  datasource:
+    url: jdbc:h2:mem:notifications-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+  kafka:
+    listener:
+      auto-startup: false
+  mail:
+    host: localhost
+    port: 1025
+
+eureka:
+  client:
+    enabled: false

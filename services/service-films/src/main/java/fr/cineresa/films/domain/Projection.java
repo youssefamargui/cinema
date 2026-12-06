@@ -73,6 +73,13 @@ public class Projection {
         this.placesRestantes = placesTotales - placesOccupees;
     }
 
+    public void cancel() {
+        if (statut == ProjectionStatus.ANNULEE) {
+            return;
+        }
+        statut = ProjectionStatus.ANNULEE;
+    }
+
     public Long getId() {
         return id;
     }
