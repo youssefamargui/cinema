@@ -1,95 +1,119 @@
-# Ciné-Résa — avancement par jalon
+# Ciné-Résa — suivi selon les livrables V0 à V7
 
-Branche de travail : `v7-kafka`. Le jalon V7 repart d'une base V3
-reconstruite, car le dépôt ne contenait pas de tag V3 historique. Les jalons
-V4 à V6 ont été réalisés et poussés sur `main`, mais leurs anciennes
-implémentations ne sont pas fusionnées dans cette branche : V7 remplace
-l'orchestration synchrone par une saga Kafka.
+Cette checklist suit les critères détaillés du cahier des charges. Une case
+cochée signifie que le code ou le livrable existe; les vérifications réelles
+avec Postman et les services démarrés sont séparées.
 
-## V0 — Conception
+**Branches :** `main` contient les jalons V0 à V6 (dernier commit V6 :
+`75e1a43`). `v7-kafka` repart de la base V3 reconstruite et implémente V7;
+les anciennes implémentations V4 à V6 ne sont donc pas fusionnées dans cette
+branche. La branche `v7-kafka` et le tag reconstruit `V3` sont publiés sur
+`origin`.
 
-- [x] Architecture microservices et modèle métier documentés.
-- [x] Maven multi-module, Wrapper et consignes de lancement.
-- [ ] Refaire une installation complète sur une machine propre.
+## Phase V0 — Conception & documentation d'architecture
 
-## V1 — CRUD
+- [x] Schéma global des services, de leurs bases, du Gateway, d'Eureka, du
+  Config Server et du broker dans le README et
+  [docs/architecture.md](./docs/architecture.md).
+- [x] Diagrammes de classes par microservice dans
+  [docs/architecture.md](./docs/architecture.md), avec distinction entre
+  relations JPA locales et identifiants distants sans clé étrangère.
+- [x] README avec prérequis, schéma, ports, variables, ordre de démarrage et
+  instructions d'API.
+- [ ] Refaire l'installation complète sur une machine propre.
 
-- [x] CRUD films, séances et utilisateurs, validation des DTO et PostgreSQL
-  séparé par service.
-- [x] Collection Postman V1 et tests automatisés H2.
-- [ ] Rejouer les scénarios Postman sur les services démarrés avec PostgreSQL.
+## Phase V1 — Implémentation métier & modèle de données
 
-## V2 — Eureka
+- [x] Architecture Entity → Repository → Service → Controller présente dans
+  les services métier.
+- [x] Bases PostgreSQL séparées par service.
+- [x] DTO d'entrée et validation des champs.
+- [x] Opérations films, séances et utilisateurs présentes; la suppression d'un
+  utilisateur est une désactivation logique.
+- [x] Collection Postman V1 structurée et sauvegardée :
+  [V1-crud.postman_collection.json](./postman/V1-crud.postman_collection.json).
+- [ ] Exécuter la collection via Postman contre les services démarrés et
+  sauvegarder le rapport de résultats. Les tests Maven ne remplacent pas cette
+  validation demandée.
 
-- [x] Serveur Eureka et clients de découverte configurés.
-- [ ] Démarrer l'ensemble et conserver une preuve des instances `UP`.
+## Phases V2 & V3 — Services de base
 
-## V3 — Config Server et Gateway
+- [x] Clients Eureka configurés avec des noms de services cohérents.
+- [ ] Démarrer les services, vérifier chaque instance `UP` dans Eureka et
+  conserver une preuve.
+- [x] Gateway configurée avec routage dynamique `lb://`.
+- [ ] Ajouter/exécuter les requêtes Postman pré-enregistrées pour les routes
+  Gateway et le load balancing; aucune collection V2/V3 dédiée n'est encore
+  présente.
+- [x] Fichiers externalisés dans `config-repo/` avec des noms d'applications
+  cohérents.
+- [ ] Vérifier en direct que chaque service charge sa configuration distante.
 
-- [x] Configuration externalisée dans `config-repo/`.
-- [x] Gateway configurée avec routage `lb://` via Eureka.
-- [ ] Vérifier en direct la configuration distante et le load balancing avec
-  plusieurs instances.
+## Phase V4 — Communication synchrone (OpenFeign), sur `main`
 
-## V4 — Réservations et paiements synchrones
+- [x] Clients Feign typés avec DTO dédiés pour les services concernés.
+- [x] Références utilisateur, séance, inventaire et paiement vérifiées lors
+  des opérations interservices; réponses et erreurs distantes mappées.
+- [x] Endpoint de consultation enrichie qui agrège les données via Feign.
+- [ ] Créer une collection Postman V4 pré-enregistrée et exécuter les scénarios
+  d'agrégation et de cohérence interservices. Aucune collection V4 dédiée
+  n'est encore présente.
 
-- [x] Inventaire atomique des places, réservation, paiement, QR code et
-  compensation implémentés sur `main`.
-- [x] Tests automatisés des parcours principaux passés avant la reconstruction
-  de la base V3.
-- [ ] Rejouer les scénarios V4 bout en bout sur cette branche (les services V4
-  ne sont pas inclus dans la base V3 de `v7-kafka`).
+## Phase V5 — Asynchrone (broker / notification), sur `main`
 
-## V5 — Notifications RabbitMQ
+- [x] Broker RabbitMQ et service de notification avec composants Publisher et
+  Consumer implémentés.
+- [x] La branche V7 remplace ce flux RabbitMQ par Kafka, avec outbox et
+  consommateurs.
+- [ ] Démontrer le cycle réel : événement métier → broker → consommateur →
+  message reçu dans MailHog. Le démon Docker n'était pas démarré lors de la
+  dernière tentative.
 
-- [x] Notifications asynchrones RabbitMQ/MailHog implémentées sur `main`.
-- [x] Tests de service passés avant la reconstruction de la base V3.
-- [ ] Non applicable à l'architecture V7 : RabbitMQ est remplacé par Kafka.
+## Phase V6 — Résilience, erreurs et idempotence, sur `main`
 
-## V6 — Résilience
+- [x] Circuit Breaker, Retry et timeouts configurés sur les lectures Feign
+  utilisateur et séance (au moins deux appels).
+- [x] Gestion centralisée des erreurs via `ControllerAdvice`.
+- [x] Idempotence des créations de réservations et de paiements.
+- [x] Tests automatisés des chemins principaux passés sur `main`.
+- [ ] Démontrer avec Postman les reprises, l'ouverture du circuit, les erreurs
+  centralisées et les relectures idempotentes sur des services démarrés.
+- Caffeine cache est optionnel et n'est pas requis pour valider V6.
 
-- [x] Résilience, clés d'idempotence et limitation de débit Redis implémentées
-  et poussées sur `main`.
-- [x] La limitation de débit Redis du Gateway est conservée dans cette branche.
-- [ ] Revalider en direct Redis et les scénarios V6 sur cette branche.
+## V7 — Saga événementielle Kafka, sur `v7-kafka`
 
-## V7 — Saga événementielle Kafka
-
-- [x] Base V3 reconstruite et taguée `V3`; branche `v7-kafka` créée depuis
-  cette base.
-- [x] Contrat d'événement commun et topics Kafka `cineresa.*`.
-- [x] Coordinateur de saga dans `service-reservations`; lectures utilisateur
-  et séance synchrones, écritures interservices événementielles.
-- [x] Outbox transactionnelle et publication après persistance locale dans
-  films, réservations et paiements.
-- [x] Déduplication `processed_events` dans les transactions consommatrices.
-- [x] Inventaire local films avec allocations idempotentes, libération et
-  tombstones d'annulation.
-- [x] Paiements idempotents, remboursement des paiements encaissés et
-  protection contre les demandes de paiement tardives.
+- [x] Base V3 reconstruite et taguée `V3`; branche V7 créée depuis cette base.
+- [x] Coordinateur de saga dans `service-reservations`; lectures Feign
+  synchrones, écritures interservices événementielles.
+- [x] Outbox transactionnelle et publication dans les services films,
+  réservations et paiements.
+- [x] `processed_events` enregistré avec les transitions métier.
+- [x] Allocation/libération des places idempotente et protection contre les
+  demandes tardives.
+- [x] Paiements idempotents, refus simulable, remboursement et protection
+  contre le paiement après annulation.
 - [x] Notifications Kafka et configuration MailHog.
 - [x] Retry avec backoff puis routage vers les topics `.DLT`.
-- [x] Redis conservé pour le rate limiting de la Gateway.
-- [x] Tests couvrant confirmation/QR, places insuffisantes, paiement refusé,
-  annulation et remboursement, doublons et paiement tardif.
+- [x] Rate limiting Redis conservé dans le Gateway.
+- [x] Tests couvrant confirmation/QR, places insuffisantes, refus, annulation,
+  remboursement, doublons et paiement tardif.
 - [x] Suite Maven complète et packaging réussis : 17 tests, zéro échec.
-- [x] `docker compose config --quiet` valide avec des variables de test
+- [x] `docker compose config --quiet` validé avec des valeurs locales
   temporaires.
-- [ ] Démarrer Kafka, Redis, PostgreSQL et MailHog puis démarrer les services.
-- [ ] Tester les sept scénarios V7 bout en bout avec de vrais services et
-  conserver les preuves (réservation, état, mails, compensation et DLT).
-- [ ] Vérifier le traitement réel des messages en `.DLT` et la récupération
-  après redémarrage.
-- [x] README, architecture et checklist mis à jour.
-- [x] Branche `v7-kafka` poussée sur `origin`; commit `72394af`.
-- [x] Tag reconstruit `V3` poussé sur `origin`.
-- [ ] Relancer l'infrastructure une fois le démon Docker disponible, puis faire
-  les vérifications bout en bout.
+- [x] Branche V7 et tag reconstruit `V3` publiés sur `origin`.
+- [ ] Démarrer Kafka, Redis, PostgreSQL, MailHog et les applications.
+- [ ] Exécuter les sept scénarios V7 bout en bout et conserver les preuves.
+- [ ] Vérifier un message réellement routé en `.DLT` et sa récupération après
+  redémarrage.
 
-## Variables Compose
+## Prérequis Compose / blocage actuel
 
-Compose requiert les variables `FILMS_DB_PASSWORD`, `USERS_DB_PASSWORD`,
+Compose requiert `FILMS_DB_PASSWORD`, `USERS_DB_PASSWORD`,
 `RESERVATIONS_DB_PASSWORD`, `PAYMENTS_DB_PASSWORD`,
-`NOTIFICATIONS_DB_PASSWORD` et `REDIS_PASSWORD`. Elles ne sont pas stockées
-dans le dépôt. Le refus simulé d'un paiement se règle avec
-`PAYMENT_FORCE_DECLINE=true` pour le processus de `service-paiements`.
+`NOTIFICATIONS_DB_PASSWORD` et `REDIS_PASSWORD`. Ces valeurs locales ne sont
+pas versionnées. Le refus de paiement se simule avec
+`PAYMENT_FORCE_DECLINE=true` dans le processus de `service-paiements`.
+
+La configuration Compose est valide, mais le moteur Docker Linux n'était pas
+actif (`dockerDesktopLinuxEngine` indisponible). Les validations qui exigent
+des services démarrés restent donc non vérifiées.

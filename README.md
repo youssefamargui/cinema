@@ -19,6 +19,31 @@ RabbitMQ par les événements Kafka.
 - Le Gateway utilise Eureka, Redis pour la limitation de débit et le Config
   Server pour la configuration externalisée.
 
+```mermaid
+flowchart LR
+    Client --> Gateway[API Gateway]
+    Gateway --> Eureka[Eureka]
+    Gateway --> Films[service-films]
+    Gateway --> Users[service-utilisateurs]
+    Gateway --> Reservations[service-reservations]
+    Gateway --> Payments[service-paiements]
+    Config[Config Server] -.-> Gateway
+    Config -.-> Films
+    Config -.-> Reservations
+    Config -.-> Payments
+    Reservations -->|lectures Feign| Users
+    Reservations -->|lectures Feign| Films
+    Reservations <--> Kafka[(Kafka)]
+    Films <--> Kafka
+    Payments <--> Kafka
+    Notifications --> Kafka
+    Films --> FilmsDB[(DB films)]
+    Users --> UsersDB[(DB utilisateurs)]
+    Reservations --> ReservationsDB[(DB réservations)]
+    Payments --> PaymentsDB[(DB paiements)]
+    Notifications --> NotificationsDB[(DB notifications)]
+```
+
 Les services écoutent les ports 8081 (films), 8082 (réservations), 8083
 (paiements), 8084 (utilisateurs), 8086 (notifications) et 8080 (Gateway).
 Eureka utilise 8761 et le Config Server 8888.

@@ -130,39 +130,42 @@ moyen de paiement, le QR code et le motif selon l'événement.
   entraîner un renvoi. La déduplication protège le traitement Kafka, pas
   l'exactly-once d'un serveur email externe.
 
-## Modèle de données
+## Modèle de données par microservice
 
-Chaque service est propriétaire de ses entités et de son schéma. Les
-identifiants de services distants restent des références, sans clé étrangère
-inter-base.
+Chaque service est propriétaire de ses entités et de son schéma. Les références
+distantes sont de simples identifiants dans les DTO/événements : elles ne sont
+ni des relations JPA, ni des clés étrangères entre bases. Les seuls liens JPA
+sont internes au service films (`Projection` → `Movie`).
+
+### `service-films`
 
 ```mermaid
 classDiagram
-    class Reservation {
+    class Movie {
       Long id
-      Long userId
-      Long projectionId
-      int nombrePlaces
-      BigDecimal montant
-      ReservationStatus statut
-      String codeQR
+      String titre
+      int dureeMinutes
+      String genre
+      int ageMinimum
     }
     class Projection {
       Long id
+      Movie film
+      String nomSalle
+      LocalDateTime dateHeure
+      BigDecimal tarifUnitaire
       int placesTotales
       int placesRestantes
       ProjectionStatus statut
     }
     class SeatAllocation {
       Long reservationId
+      Projection projection
       int nombrePlaces
-      SeatAllocationStatus statut
+      SeatAllocationStatus status
     }
-    class Payment {
-      Long id
+    class CancelledReservation {
       Long reservationId
-      BigDecimal montant
-      PaymentStatus statut
     }
     class OutboxEvent {
       UUID eventId
@@ -174,10 +177,120 @@ classDiagram
       UUID eventId
       String consumer
     }
-    Projection "1" --> "0..*" SeatAllocation
-    Reservation ..> Projection : projectionId
-    Payment ..> Reservation : reservationId
+    Movie "1" --> "0..*" Projection : relation JPA locale
+    Projection "1" --> "0..*" SeatAllocation : relation JPA locale
+    SeatAllocation ..> ReservationId : reference externe, aucun FK
+    CancelledReservation ..> ReservationId : reference externe, aucun FK
 ```
+
+`reservationId` est reçu dans les événements de la saga. Films garde ses
+allocations/tombstones localement et ne possède pas de relation JPA vers
+`service-reservations`.
+
+### `service-utilisateurs`
+
+```mermaid
+classDiagram
+    class User {
+      Long id
+      String nom
+      String email
+      UserRole role
+      boolean actif
+    }
+```
+
+Ce service n'a pas de référence persistée vers les autres services. Son `id`,
+son email et son état sont exposés dans les DTO de lecture.
+
+### `service-reservations`
+
+```mermaid
+classDiagram
+    class Reservation {
+      Long id
+      Long userId
+      String userEmail
+      Long projectionId
+      int nombrePlaces
+      BigDecimal montant
+      ReservationStatus statut
+      String codeQR
+      Long paymentId
+      String idempotencyKey
+    }
+    class OutboxEvent {
+      UUID eventId
+      String topic
+      String payload
+      Instant publishedAt
+    }
+    class ProcessedEvent {
+      UUID eventId
+      String consumer
+    }
+    Reservation ..> UserId : reference externe, aucun FK
+    Reservation ..> ProjectionId : reference externe, aucun FK
+    Reservation ..> PaymentId : reference externe, aucun FK
+```
+
+`userId` et `projectionId` sont validés par lectures Feign; les données
+nécessaires à la saga sont ensuite copiées dans la réservation et ses
+événements. `paymentId` est une référence, pas une relation ORM.
+
+### `service-paiements`
+
+```mermaid
+classDiagram
+    class Payment {
+      Long id
+      Long reservationId
+      BigDecimal montant
+      PaymentMethod moyen
+      PaymentStatus statut
+    }
+    class CancelledPaymentReservation {
+      Long reservationId
+    }
+    class OutboxEvent {
+      UUID eventId
+      String topic
+      String payload
+      Instant publishedAt
+    }
+    class ProcessedEvent {
+      UUID eventId
+      String consumer
+    }
+    Payment ..> ReservationId : reference externe, aucun FK
+    CancelledPaymentReservation ..> ReservationId : reference externe, aucun FK
+```
+
+`reservationId` est unique dans la base paiements pour éviter plusieurs
+paiements d'une réservation. Il ne référence pas une ligne d'une autre base.
+
+### `service-notifications`
+
+```mermaid
+classDiagram
+    class ProcessedEvent {
+      UUID eventId
+      String consumer
+    }
+    class SagaEvent {
+      UUID eventId
+      String type
+      Long reservationId
+      String recipient
+      String codeQR
+    }
+    NotificationConsumer ..> SagaEvent : consomme
+    SagaEvent ..> ReservationId : reference externe, aucun FK
+```
+
+Le consommateur conserve les identifiants d'événements traités dans sa base;
+`reservationId` et `recipient` proviennent du message Kafka et ne sont pas des
+relations JPA.
 
 ## Jalons
 
