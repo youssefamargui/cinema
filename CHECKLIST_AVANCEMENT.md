@@ -4,6 +4,9 @@ Cette checklist suit les critères détaillés du cahier des charges. Une case
 cochée signifie que le code ou le livrable existe; les vérifications réelles
 avec Postman et les services démarrés sont séparées.
 
+Pour préparer la soutenance, consulter aussi le [guide des jalons et questions
+fréquentes](how.md).
+
 **Branches :** `main` contient les jalons V0 à V6 (dernier commit V6 :
 `75e1a43`). `v7-kafka` repart de la base V3 reconstruite et implémente V7;
 les anciennes implémentations V4 à V6 ne sont donc pas fusionnées dans cette
@@ -86,9 +89,10 @@ JPA explicitement indiqués restent dans une même base.
 - [x] Références utilisateur, séance, inventaire et paiement vérifiées lors
   des opérations interservices; réponses et erreurs distantes mappées.
 - [x] Endpoint de consultation enrichie qui agrège les données via Feign.
-- [ ] Créer une collection Postman V4 pré-enregistrée et exécuter les scénarios
-  d'agrégation et de cohérence interservices. Aucune collection V4 dédiée
-  n'est encore présente.
+- [x] Collection Postman V4 pré-enregistrée sur `main` :
+  `postman/V4-reservation.postman_collection.json`.
+- [ ] Exécuter les scénarios d'agrégation et de cohérence interservices et
+  conserver le rapport Postman.
 
 ## Phase V5 — Asynchrone (broker / notification), sur `main`
 
@@ -107,6 +111,8 @@ JPA explicitement indiqués restent dans une même base.
 - [x] Gestion centralisée des erreurs via `ControllerAdvice`.
 - [x] Idempotence des créations de réservations et de paiements.
 - [x] Tests automatisés des chemins principaux passés sur `main`.
+- [x] Collection Postman V6 pré-enregistrée sur `main` :
+  `postman/V6-resilience-idempotency.postman_collection.json`.
 - [ ] Démontrer avec Postman les reprises, l'ouverture du circuit, les erreurs
   centralisées et les relectures idempotentes sur des services démarrés.
 - Caffeine cache est optionnel et n'est pas requis pour valider V6.

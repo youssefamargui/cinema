@@ -166,5 +166,7 @@ PostgreSQL, Redis et MailHog.
 Le dépôt initial ne contenait pas de tag V3. Pour respecter le point de départ
 exigé pour V7, une base V3 a été reconstruite et documentée avant de créer
 `v7-kafka`. Voir [CHECKLIST_AVANCEMENT.md](./CHECKLIST_AVANCEMENT.md) pour le
-détail des jalons réalisés et des validations encore à effectuer, et
-[docs/architecture.md](./docs/architecture.md) pour le flux de la saga.
+détail des jalons réalisés et des validations encore à effectuer,
+[docs/architecture.md](./docs/architecture.md) pour le flux de la saga, et
+[how.md](./how.md) pour les emplacements du code et la préparation de la
+soutenance.
