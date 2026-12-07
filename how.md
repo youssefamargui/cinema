@@ -331,8 +331,8 @@ puis la version événementielle sur `v7-kafka`.
 
 - La compilation, le packaging et les 17 tests Maven de `v7-kafka` sont passés.
 - La configuration YAML Compose a été validée.
-- Le test réel avec tous les conteneurs reste à effectuer : le démon Docker
-  Linux n'était pas démarré lors de la dernière tentative.
+- Le démon Docker répond actuellement, mais aucun conteneur Ciné-Résa n'est
+  démarré; les tests réels avec les services restent à effectuer.
 - Les exécutions Postman V1, V4 et V6 doivent encore être faites et leurs
   rapports conservés; les preuves runtime Eureka/Config Server/Gateway et
   RabbitMQ/Kafka/MailHog restent à produire.

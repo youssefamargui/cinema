@@ -151,6 +151,7 @@ Compose requiert `FILMS_DB_PASSWORD`, `USERS_DB_PASSWORD`,
 pas versionnées. Le refus de paiement se simule avec
 `PAYMENT_FORCE_DECLINE=true` dans le processus de `service-paiements`.
 
-La configuration Compose est valide, mais le moteur Docker Linux n'était pas
-actif (`dockerDesktopLinuxEngine` indisponible). Les validations qui exigent
-des services démarrés restent donc non vérifiées.
+La configuration Compose est valide et le démon Docker répond maintenant.
+Aucun conteneur Ciné-Résa n'est actuellement lancé (`docker compose ps --all`
+est vide). Les validations qui exigent des services démarrés restent donc à
+effectuer.
